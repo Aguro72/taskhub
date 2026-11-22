@@ -1,0 +1,215 @@
+{% extends 'base.html'%}
+
+
+{% block content %}
+
+
+
+<!-- Header-->
+<header class="bg-dark py-1">
+    <div class="container px-4 px-lg-5 my-5">
+        <div class="text-center text-white">
+            <h1 class="display-4 fw-bolder">Shopping Cart</h1>
+            <p class="lead fw-normal text-white-50 mb-0"></p>
+        </div>
+    </div>
+</header>
+
+
+
+
+
+
+<div class="container px-5 px-lg-5 my-5 col-md-6 offset-md-3 ">
+    {% if cart_products %}
+    {% for product in cart_products %}
+   <div class="col card mb-3" style="max-width: 540px;">
+       <div class="row g-0">
+
+            <!-- Product image-->
+            <div class="col-4 card-body">
+                <img src="{{ product.image.url }}" class="img-fluid rounded-start" alt="...">
+            </div>
+
+            <!-- Product name-->
+            <div class="col-8">
+                <div class="card-body">
+                                        
+                    <h5 class="card-title">{{ product.name}}</h5>
+                    <p>id:{{ product.id }}</p>
+
+
+                            
+                    <div class="row mb-3 ">
+                    <!-- Quantity-->
+                        <div class="col"><p data-index="{{product.id}}">x
+                        {% for key, value in quantities.items %}
+                            {% if key == product.id|slugify %}
+                            {{ value }}
+                            {% endif %}
+                        {% endfor %}</p>
+                        </div>
+                      
+
+
+                        
+                     <!-- Product price-->
+                        <div class="col">
+                        {% if product.is_sale %}
+                           {{ key }} <p class="card-text text-end">₱{{ product.sale_price }}</p>        
+                        {% else %}
+                            <p class="card-text text-end">₱{{ product.price }}</p>
+                        {% endif %}                            
+                        </div>
+                    </div>
+
+                    <!-- Button-->
+                    <div class="row">
+                        <div class="col"></div>
+                        
+                        <div class="col text-end">
+                            <button type="button" data-index="{{product.id}}" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#staticBackdrop{{product.id}}">Edit
+                    </div>
+
+                </div>
+            </div>
+        </div>
+</div>
+
+<!-- Modal -->
+<div class="modal fade" id="staticBackdrop{{product.id}}" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true" data-index="{{product.id}}">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h1 class="modal-title fs-5" id="staticBackdropLabel">{{ product.name}}</h1>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="row modal-body">
+                    <div class="col">Quanttity:</div>
+                        <select class="col form-select "  aria-label="Default select example" id="select{{product.id}}">
+                            
+                            {% for key, value in quantities.items %}
+                            {% if key == product.id|slugify %}
+                            <option selected>{{ value }}</option>
+                            {% endif %}
+                            {% endfor %}
+
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                            <option value="3">3</option>
+                            <option value="4">4</option>
+                            <option value="5">5</option>
+                            <option value="6">6</option>
+                            <option value="7">7</option>   
+                            <option value="8">8</option>    
+                            <option value="9">9</option>    
+                            <option value="10">10</option>
+                        </select>
+                    <div class="col-6"></div>
+      </div>
+      <div class="modal-footer">
+        <button  type="button" data-index="{{product.id}}" class="update-cart btn btn-success btn-sm">Save changes</button>
+        <button  type="button" data-index="{{product.id}}" class=" btn btn-danger btn-sm delete-product">Remove</button>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+   {% endfor %}
+   {% else %}
+   <center><div class="container mb-3 ">Opsss! There is nothing in your cart!</div>
+    <img src="\media\emptycart.jpg">
+   
+   </center>
+
+   {% endif %}
+
+    {% if cart_products %}
+    <table class="table " style="max-width: 540px;">
+        <thead>
+            <tr>
+            <th scope="col">Total:</th>
+            <th class="text-end" scope="col">₱{{ totals }}</t>
+            </tr>
+        </thead>
+    </table>
+
+   <div class="d-grid gap-2 d-md-flex justify-content-md-end " style="max-width: 540px;">
+        <a class="btn btn-primary" href="{% url 'checkout' %}" type="button">Check out</a>
+        
+   </div>
+
+   {% endif %}
+</div>
+
+<script>
+    //update cart...
+$(document).on('click', '.update-cart', function(e){
+    e.preventDefault();
+    // grab the product id
+    var productid = $(this).data('index');
+
+    $.ajax({
+    type: 'POST',
+    url: '{% url 'cart_update' %}',
+    data: {
+      product_id: $(this).data('index'),
+      product_qty: $('#select' + productid + ' option:selected').text(),
+      csrfmiddlewaretoken: '{{ csrf_token }}',
+      action: 'post'
+    },
+
+    success: function(json){
+        // console.log(json)
+        document.getElementById("cart_quantity").textContent = json.qty
+        location.reload();
+    },
+
+    error: function(xhr, errmsg, err){
+
+    }
+
+    });
+
+
+})
+
+    //Delete cart...
+$(document).on('click', '.delete-product', function(e){
+    e.preventDefault();
+    // grab the product id
+    // var productid = $(this).data('index');
+
+    $.ajax({
+        type: 'POST',
+        url: '{% url 'cart_delete' %}',
+        data: {
+    product_id: $(this).data('index'),
+    csrfmiddlewaretoken: '{{ csrf_token }}',
+    action: 'post'
+        },
+        success: function(json){
+            // console.log(json)
+            //document.getElementById("cart_quantity").textContent = json.qty
+            location.reload();
+        },
+
+        error: function(xhr, errmsg, err){
+
+        }
+
+    });
+
+
+})
+
+</script> 
+
+        
+
+{% endblock %}
+
+
+
+

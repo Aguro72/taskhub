@@ -1,0 +1,30 @@
+{% extends 'base.html'%}
+{% block content %}
+
+        <header class="bg-dark py-5 ">
+            <div class="container px-4 px-lg-5 my-5">
+                <div class="text-center text-white">
+                    <h1 class="display-4 fw-bolder">Categories</h1>
+                    <p class="lead fw-normal text-white-50 mb-0">Choose your category.</p>
+                </div>
+            </div>
+        </header>
+        <!-- About-->
+        <div class="container px-5 px-lg-5 my-5 col-md-6 offset-md-3">
+
+
+<div class="list-group">
+  <a href="#" class="list-group-item list-group-item-action active " aria-current="true">
+    Click a category below.
+  </a>
+{% for category in categories %}
+  <a class="list-group-item list-group-item-action" href="{% url 'category' category %}">{{ category }}</a>
+{% endfor %} 
+</div>
+                        
+                                
+                      
+
+        </div>
+
+{% endblock %}

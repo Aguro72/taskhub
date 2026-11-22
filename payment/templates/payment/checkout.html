@@ -1,0 +1,111 @@
+{% extends 'base.html'%}
+
+
+{% block content %}
+
+
+
+<!-- Header-->
+    <header class="bg-dark py-1 shadow">
+    <div class="container px-4 px-lg-5 my-5">
+        <div class="text-center text-white">
+            <h1 class="display-6 fw-bolder">Review your order</h1>
+            <p class="lead fw-normal text-white-50 mb-0">...</p>
+        </div>
+    </div>
+    </header>
+
+    <div class="container px-5 px-lg-5 my-5 col-md-6 offset-md-3 ">
+        
+        <form method="POST" action="{% url 'billing_info' %}">
+
+
+
+
+            <div class="accordion mb-3 shadow" id="accordionExample">
+                <div class="accordion-item">
+                    <h2 class="accordion-header" id="headingOne">
+                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne" aria-expanded="" aria-controls="collapseOne">
+                            <strong>Shipping Information</strong>
+        
+                        </button>
+                    </h2>
+                <div id="collapseOne" class="accordion-collapse collapse show" aria-labelledby="headingOne" data-bs-parent="#accordionExample">
+                    <div class="accordion-body">
+                        {% csrf_token %}
+                        {{ shipping_form.as_p }}
+                        
+                    </div>
+                </div>
+                </div>
+            </div>
+
+        <div class="card mb-3 shadow">
+            <div class="card-header">
+                <strong>Choose your way of payment</strong>
+            </div>
+            <div class="card-body">
+                {{ paymentmethod_form.as_p }}                                       
+            </div>
+            
+        </div>
+
+
+        <div class="card mb-3 shadow">
+            <div class="card-header">
+                <strong>Order Summary</strong>
+            </div>
+            <div class="card-body">
+            {% for product in cart_products %}
+                <div class="row"><p>{{ product.name}}:</p></div>
+                <div class="row">
+                    <div class="col">
+                        <p class=""> x
+                        {% for key, value in quantities.items %}
+                            {% if key == product.id|slugify %}
+                                {{ value }}
+                            {% endif %}
+                        {% endfor %}
+                        </p>
+                    </div>
+                
+                    <div class="col">
+                        <p class="text-end">{% if product.is_sale %}
+                                ₱{{ product.sale_price }}        
+                            {% else %}
+                                ₱{{ product.price }}
+                            {% endif %}
+                        </p>
+                    </div>  
+                </div>
+            {% endfor %}                              
+            </div>
+            
+        </div>
+
+        <div class="card mb-3 shadow">
+            <div class="card-body">
+                <div class="row">
+                    <div class="col">
+                        <strong>Total:</strong>
+                    </div>
+                    <div class="col text-end">₱{{ totals }}</div>
+                </div>
+            </div>
+        </div>
+
+        
+
+        
+        <div class="row">
+            <div class="col">
+                <a class="btn btn-primary btn-sm" type="button" onclick="history.back()">Back to cart</a></div>
+            <div class="col text-end">
+                 <button class="btn btn-primary btn-sm" type="submit">Pay order</button></div>
+                    
+
+        </div>
+
+    </form>
+    </div>
+{% endblock %}

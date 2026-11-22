@@ -1,0 +1,69 @@
+{% extends 'base.html'%}
+{% block content %}
+
+        <header class="bg-dark py-5 ">
+            <div class="container px-4 px-lg-5 my-5">
+                <div class="text-center text-white">
+                    <h1 class="display-4 fw-bolder">Ordered items
+                    <p class="lead fw-normal text-white-50 mb-0"></p>
+                </div>
+            </div>
+        </header>
+        <!-- About-->
+        <div class="container px-5 px-lg-5 my-5 col-md-6 offset-md-3">
+<ul class="list-group mb-3">
+  <li class="list-group-item active" aria-current="true">Order # {{ order.id }} </li>
+  <li class="list-group-item">Mobile #: {{order.mobile_number}}</li>
+  
+  {% if order.shipped %}
+  <li class="list-group-item"><strong>Date shipped:</strong> {{order.date_shipped}}</li>
+  {% else %}
+  <li class="list-group-item"><strong>Date Ordered:</strong> {{order.date_ordered}}</li>
+  {% endif %}
+  <li class="list-group-item">Full name: {{order.full_name}}</li>
+  <li class="list-group-item"><strong>Shipping address:</strong> {{order.shipping_address}}</li>
+  <li class="list-group-item"><strong>Items:</strong></li>
+  {% for item in items %}
+  <li class="list-group-item">
+  	<div class="row">
+  		<div class="col-6">{{ item.product }}</div>
+  		<div class="col">x {{ item.quantity }}</div>
+  		<div class="col text-end">₱{{ item.price }}</div>
+  	</div> 	
+  </li>
+  <li class="list-group-item">
+    <div class="row">
+        <div class="col">Payment Method:</div>
+        <div class="col text-end">{{order.payment_method}}</div>     
+   </div>
+  </li>
+  {% endfor %}
+  <li class="list-group-item">
+  	<div class="row">
+  		<div class="col">Amount paid:</div>
+  	    <div class="col text-end">₱ {{order.amount_paid}}</div>  	
+   </div>
+  </li>
+</ul>
+{% if not order.shipped %}
+<form method="POST">
+    {% csrf_token %}
+    <input type="hidden" name="shipping_status" value="true">
+    <button class="btn btn-primary" type="submit">Mark as shipped</button>
+</form>
+
+{% else %}
+<form method="POST">
+    {% csrf_token %}
+    <input type="hidden" name="shipping_status" value="false">
+    <button class="btn btn-danger" type="submit">Mark as Incoming </button>
+
+
+
+</form>
+{% endif %}
+
+        </div>
+
+
+{% endblock %}

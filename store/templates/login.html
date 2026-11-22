@@ -1,0 +1,45 @@
+{% extends 'base.html'%}
+{% block content %}
+
+<div class="container px-8 px-5 my-5" style="height: 500px;">
+<center>
+<div class="card shadow" style="width: 18rem;">
+  <div class="card-body">
+    <div class="mb-3">
+        <h2 class="text-start">
+            <strong>Sign in your account</strong>
+        </h2>
+        
+    </div>
+
+    <form method="POST" action="{% url 'login' %}">
+        {% csrf_token %}
+        <div class="">
+            <label for="" class="form-label"></label>
+                <input type="text" class="form-control" name="username" placeholder="Username">
+        </div>
+
+        <div class="">
+            <label for="" class="form-label"></label>
+                 <input type="password" class="form-control" name="password" placeholder="Password">
+        </div>
+
+        <br>
+
+        <div class="d-grid gap-2 mb-3">
+            <button type="submit" class="btn btn-primary">Submit</button>
+        </div>
+
+        <div class="text-center">
+            <p class="mb-0">Don't have an account?</p>
+            <a href="{% url 'register' %}">Create Account</a>
+        </div>
+
+
+    </form>
+
+  </div>
+</div>
+</div>
+  </center>  
+{% endblock %}

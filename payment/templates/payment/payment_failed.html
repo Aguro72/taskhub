@@ -1,0 +1,20 @@
+{% extends 'base.html'%}
+{% block content %}
+
+
+<header class="bg-dark py-5 ">
+        <div class="container px-4 px-lg-5 my-5">
+            <div class="text-center text-white">
+                <h1 class="display-4 fw-bolder">Payment failed</h1>
+                <p class="lead fw-normal text-white-50 mb-0">Order not completed...</p>
+            </div>
+        </div>
+</header>
+
+<div class="container px-8 px-5 my-5" style="height: 500px;">
+	<center>
+		<a href="{% url 'home' %}">Back to home</a>
+	</center>
+</div>
+
+{% endblock %}

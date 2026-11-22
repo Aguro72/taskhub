@@ -1,0 +1,35 @@
+{% extends 'base.html'%}
+{% block content %}
+
+<!--         <header class="bg-dark py-5">
+            
+            <div class="container px-4 px-lg-5 my-5">
+                <div class="text-center text-white">
+                    <h1 class="display-4 fw-bolder">Register</h1>
+                    <p class="lead fw-normal text-white-50 mb-0">your account</p>
+                </div>
+            </div>
+        </header> -->
+            <div class="container px-8 px-lg-5 my-5">
+                <center>
+
+                    <div class="card shadow text-start" style="width: 20rem;">
+                        <div class="card-body">
+                            <h2 class="mb-3">
+                                <strong>Register your account</strong>
+                            </h2>
+                            <br>
+                            <form method="POST" action="{% url 'register' %}">
+                            {% csrf_token %}
+                            {{ form.as_p }}
+                                <!-- <br> -->
+                                <div class="d-grid gap-2 mb-3">
+                                    <button type="submit" class="btn btn-primary ">Submit</button>
+                                </div>
+                                
+                            </form>
+                        </div>
+                    </div>
+                </center>               
+            </div>
+{% endblock %}

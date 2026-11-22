@@ -1,0 +1,36 @@
+{% extends 'base.html'%}
+{% block content %}
+
+        <header class="bg-dark py-5 ">
+            <div class="container px-4 px-lg-5 my-5">
+                <div class="text-center text-white">
+                    <h1 class="display-4 fw-bolder">Shipped orders
+                    <p class="lead fw-normal text-white-50 mb-0"></p>
+                </div>
+            </div>
+        </header>
+        <!-- About-->
+        <div class="container px-5 px-lg-5 my-5 col-md-6 offset-md-3">
+<table class="table">
+  <thead class="table-dark">
+    <tr>
+      <th scope="col">#</th>
+      <th scope="col">Amount</th>
+      <th scope="col">Mobile</th>
+      <th scope="col">Date shipped</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in orders %}
+    <tr>
+      <th scope="row"><a href="{% url 'orders' item.id %}">{{ item.id }}</a></th>
+      <td>{{ item.amount_paid }}</td>
+      <td>{{ item.mobile_number }}</td>
+      <td><small>{{ item.date_shipped }}</small></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table> 
+        </div>
+
+{% endblock %}

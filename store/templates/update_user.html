@@ -1,0 +1,26 @@
+{% extends 'base.html'%}
+{% block content %}
+
+        <header class="bg-dark py-5">
+            
+            <div class="container px-4 px-lg-5 my-5">
+                <div class="text-center text-white">
+                    <h1 class="display-4 fw-bolder">Update user profile</h1>
+                    <p class="lead fw-normal text-white-50 mb-0"></p>
+                </div>
+            </div>
+        </header>
+            <div class="container px-8 px-lg-5 my-5">
+                
+                <div class="col-md-6 offset-md-3">
+                    <form method="POST" action="{% url 'update_user' %}">
+                    {% csrf_token %}
+                    {{ user_form.as_p }}
+                    <br>
+                    <button type="submit" class="btn btn-primary">Update profile</button>                    
+                    </form>
+                    <br>
+                    
+                </div>                
+            </div>
+{% endblock %}

@@ -1,0 +1,53 @@
+.chat-message {
+    padding: 10px;
+    margin-bottom: 10px;
+    border-radius: 5px;
+    max-width: 70%;
+}
+
+.receiver {
+    background-color: #696969; /* Dim Gray */
+    align-self: flex-start;
+}
+
+.sender {
+    background-color: #36454F; /* Charcoal */
+    align-self: flex-end;
+
+}
+
+.user-profile-thumbnail {
+    width: 100px; /* Desired display width */
+    height: 100px; /* Desired display height */
+    overflow: hidden; /* Ensures image stays within container */
+    border-radius: 50%; /* Makes the container a circle */
+    /* Add a border if desired */
+    /* border: 1px solid #ddd; */
+}
+
+.user-profile-thumbnail img {
+    width: 100%; /* Image takes full width of container */
+    height: 100%; /* Image takes full height of container */
+    object-fit: cover; /* Crops the image to fit the container without distortion */
+    display: block; /* Helps with centering/margins if needed */
+}
+
+.fa-solid {
+    font-size: 26px;
+}
+
+.fa-solid[data-count]:after {
+    position: absolute;
+    right: 0%;
+    top: 1%;
+    content: attr(data-count);
+    font-size: 36%;
+    padding: .6em;
+    border-radius: 999px;
+    line-height: .75em;
+    color: white;
+    background: rgba(255, 0, 0, .85);
+    text-align: center;
+    min-width: 2em;
+    font-weight: bold;
+}

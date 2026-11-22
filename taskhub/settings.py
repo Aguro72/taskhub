@@ -58,7 +58,8 @@ INSTALLED_APPS = [
     'payment',
     'whitenoise.runserver_nostatic',
     'paypal.standard.ipn',
-    'storages'
+    'storages',
+    'archive',
 ]
 
 MIDDLEWARE = [

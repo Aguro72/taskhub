@@ -33,8 +33,12 @@ SECRET_KEY = 'django-insecure-^o3vp#f&8#4wy1ei_+pp$-jl_usmok+qlczvhx72fdu=wy+#=8
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['otw.pythonanywhere.com','https://otw.pythonanywhere.com','127.0.0.1', 'unsnouted-azucena-prepurposive.ngrok-free.dev', 'https://unsnouted-azucena-prepurposive.ngrok-free.dev']
-CSRF_TRUSTED_ORIGINS = ['http://otw.pythonanywhere.com','https://otw.pythonanywhere.com', 'https://unsnouted-azucena-prepurposive.ngrok-free.dev']
+ALLOWED_HOSTS = ['taskhub.pythonanywhere.com']
+
+CSRF_TRUSTED_ORIGINS = [
+    'http://taskhub.pythonanywhere.com',
+    'https://taskhub.pythonanywhere.com',
+]
 
 
 
@@ -65,7 +69,7 @@ MIDDLEWARE = [
     'whitenoise.middleware.WhiteNoiseMiddleware',
 ]
 
-ROOT_URLCONF = 'otw.urls'
+ROOT_URLCONF = 'taskhub.urls'
 
 TEMPLATES = [
     {
@@ -83,7 +87,7 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = 'otw.wsgi.application'
+WSGI_APPLICATION = 'taskhub.wsgi.application'
 
 DATABASES = {
     'default': {
@@ -96,10 +100,10 @@ DATABASES = {
         # 'HOST': 'ballast.proxy.rlwy.net',
         # 'PORT': '39659',
     #     'ENGINE': 'django.db.backends.mysql',
-    #     'NAME': 'otw$default',
-    #     'USER': 'otw',
+    #     'NAME': 'taskhub$default',
+    #     'USER': 'taskhub',
     #     'PASSWORD': 'joffax@09265840434',
-    #     'HOST': 'otw.mysql.pythonanywhere-services.com',
+    #     'HOST': 'taskhub.mysql.pythonanywhere-services.com',
     #     'OPTIONS': {
     #         'sql_mode': 'traditional',
     #     }

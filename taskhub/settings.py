@@ -23,6 +23,8 @@ load_dotenv()
 
 PAYMONGO_SECRET_KEY = os.environ.get('PAYMONGO_SECRET_KEY')
 PAYMONGO_PUBLIC_KEY = os.environ.get('PAYMONGO_PUBLIC_KEY')
+AWS_ACCESS_KEY_ID = os.environ.get('R2_ACCESS_KEY_ID')
+AWS_SECRET_ACCESS_KEY = os.environ.get('R2_SECRET_ACCESS_KEY')
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
@@ -56,6 +58,7 @@ INSTALLED_APPS = [
     'payment',
     'whitenoise.runserver_nostatic',
     'paypal.standard.ipn',
+    'storages'
 ]
 
 MIDDLEWARE = [
@@ -154,8 +157,8 @@ STATICFILES_DIRS = ['static/']
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 STATIC_ROOT = BASE_DIR/ 'staticfiles'
 
-MEDIA_URL = 'media/'
-MEDIA_ROOT = os.path.join(BASE_DIR,'media')
+# MEDIA_URL = 'media/'
+# MEDIA_ROOT = os.path.join(BASE_DIR,'media')
 
 
 
@@ -167,4 +170,32 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 PAYPAL_TEST = True
 
 PAYPAL_RECEIVER_EMAIL = 'dustinaguro@business.example.com'
+
+# Cloudflare R2 Media Storage Settings
+AWS_ACCESS_KEY_ID = '0615f0acf81db948c9f85eee618eff8f'
+AWS_SECRET_ACCESS_KEY = 'd73e83f19844007a77f2b26c385a591c99ca46ad39c1b94567fee398a3a3fd58'
+AWS_STORAGE_BUCKET_NAME = 'my-django-media'
+AWS_S3_ENDPOINT_URL = 'https://fd76dd11663145f35a2c90933a3faa87.r2.cloudflarestorage.com'
+AWS_S3_CUSTOM_DOMAIN = 'pub-9d1d1c4c490f4193a4191d4f0e7b5937.r2.dev'
+
+# R2 Compatibility Settings
+AWS_S3_SIGNATURE_VERSION = 's3v4'
+AWS_S3_REGION_NAME = 'auto'
+AWS_DEFAULT_ACL = None
+AWS_QUERYSTRING_AUTH = False
+
+STORAGES = {
+    "default": {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "location": "media",
+        },
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
+
+MEDIA_URL = f'https://{AWS_S3_CUSTOM_DOMAIN}/media/'
+
 

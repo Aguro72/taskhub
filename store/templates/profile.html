@@ -12,18 +12,17 @@
         <!-- About-->
         <div class="container px-5 px-lg-5 my-5 col-md-6 offset-md-3">
 
+            <input class="form-control mb-3" type="text" value="Full name: {{ user.first_name }} {{ user.last_name }}" aria-label="readonly input example" readonly>
 
             <input class="form-control mb-3" type="text" value="Username: {{ user.username }}" aria-label="readonly input example" readonly>
 
-            <input class="form-control mb-3" type="text" value="Full name: {{ user.first_name }} {{ user.last_name }}" aria-label="readonly input example" readonly>
-
             <input class="form-control mb-3" type="text" value="Email: {{ user.email }}" aria-label="readonly input example" readonly>
 
-                <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                      <a class="btn btn-primary me-md-2" type="button" href="{% url 'update_user' %}">Edit</a>
-                      <a class="btn btn-primary" type="button" href="{% url 'update_password' %}">Change password</a>
-                      <a class="btn btn-danger" type="button" href="{% url 'logout' %}">logout</a>
-                </div>
+            <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                  <a class="btn btn-primary me-md-2" type="button" href="{% url 'update_user' %}">Edit</a>
+                  <a class="btn btn-primary" type="button" href="{% url 'update_password' %}">Change password</a>
+                  <a class="btn btn-danger" type="button" href="{% url 'logout' %}">logout</a>
+            </div>
         </div>
 
 {% endblock %}

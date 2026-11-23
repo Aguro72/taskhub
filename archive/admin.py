@@ -11,8 +11,8 @@ class DocumentPageInline(admin.TabularInline):
 
 @admin.register(MonthlyDocument)
 class MonthlyDocumentAdmin(admin.ModelAdmin):
-    list_display = ('title', 'year', 'month', 'is_paid', 'uploaded_at')
-    list_filter = ('year', 'month', 'is_paid')
+    list_display = ('title', 'year', 'month', 'user', 'uploaded_at')
+    list_filter = ('year', 'month')
     search_fields = ('title', 'pages__keywords')
     exclude = ('user',)
     inlines = [DocumentPageInline]
@@ -24,14 +24,14 @@ class MonthlyDocumentAdmin(admin.ModelAdmin):
 
         if 'pdf_file' in form.changed_data and obj.pdf_file:
             obj.pages.all().delete()
-            obj.pdf_file.seek(0)
-            reader = PdfReader(obj.pdf_file)
-            pages_to_create = [
-                DocumentPage(
-                    document=obj,
-                    page_number=idx,
-                    keywords=(page.extract_text() or '').strip(),
-                )
-                for idx, page in enumerate(reader.pages, start=1)
-            ]
-            DocumentPage.objects.bulk_create(pages_to_create)
+            with obj.pdf_file.open('rb') as pdf_stream:
+                reader = PdfReader(pdf_stream)
+                pages_to_create = [
+                    DocumentPage(
+                        document=obj,
+                        page_number=idx,
+                        keywords=(page.extract_text() or '').strip(),
+                    )
+                    for idx, page in enumerate(reader.pages, start=1)
+                ]
+                DocumentPage.objects.bulk_create(pages_to_create)

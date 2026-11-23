@@ -20574,8 +20574,13 @@ const PDFViewerApplication = {
 initCom(PDFViewerApplication);
 PDFPrintServiceFactory.initGlobals(PDFViewerApplication);
 {
-  const HOSTED_VIEWER_ORIGINS = new Set(["null", "http://github.io", "https://github.io", "https://pythonanywhere.com", "https://r2.dev"]);
-  var validateFileURL = function (file) {
+const HOSTED_VIEWER_ORIGINS = new Set([
+  "null",
+  "http://127.0.0.1:8000",
+  "http://localhost:8000",
+  "https://taskhub.pythonanywhere.com",
+  "https://pub-9d1d1c4c490f4193a4191d4f0e7b5937.r2.dev"
+]);  var validateFileURL = function (file) {
     if (!file) {
       return;
     }
@@ -20584,7 +20589,10 @@ PDFPrintServiceFactory.initGlobals(PDFViewerApplication);
       return;
     }
     const fileOrigin = URL.parse(file, window.location)?.origin;
-    if (fileOrigin === viewerOrigin) {
+    if (
+      fileOrigin === viewerOrigin ||
+      fileOrigin === "https://r2.dev"
+    ) {
       return;
     }
     const ex = new Error("file origin does not match viewer's");
@@ -20593,6 +20601,7 @@ PDFPrintServiceFactory.initGlobals(PDFViewerApplication);
     });
     throw ex;
   };
+
   var onFileInputChange = function (evt) {
     if (this.pdfViewer?.isInPresentationMode) {
       return;

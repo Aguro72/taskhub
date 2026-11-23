@@ -42,7 +42,6 @@ class MonthlyDocument(models.Model):
         upload_to='archive/pdfs/%Y/%m/',
         validators=[FileExtensionValidator(allowed_extensions=['pdf'])],
     )
-    is_paid = models.BooleanField(default=False)
     uploaded_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

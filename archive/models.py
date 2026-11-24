@@ -1,5 +1,6 @@
 import datetime
 from django.conf import settings
+from django.contrib.auth.models import Group
 from django.core.validators import FileExtensionValidator
 from django.db import models
 
@@ -25,6 +26,13 @@ class MonthlyDocument(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='monthly_documents',
+    )
+    group = models.ForeignKey(
+        Group,
+        on_delete=models.CASCADE,
         null=True,
         blank=True,
         related_name='monthly_documents',

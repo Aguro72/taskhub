@@ -11,8 +11,8 @@ class DocumentPageInline(admin.TabularInline):
 
 @admin.register(MonthlyDocument)
 class MonthlyDocumentAdmin(admin.ModelAdmin):
-    list_display = ('title', 'year', 'month', 'user', 'uploaded_at')
-    list_filter = ('year', 'month')
+    list_display = ('title', 'group', 'year', 'month', 'user', 'uploaded_at')
+    list_filter = ('group', 'year', 'month')
     search_fields = ('title', 'pages__keywords')
     exclude = ('user',)
     inlines = [DocumentPageInline]

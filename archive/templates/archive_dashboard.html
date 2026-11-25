@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container py-5" style="max-width: 850px;">
+    <!-- Header & Quick Actions -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+        <h2 class="mb-2 mb-md-0">
+            <i class="bi bi-shield-lock-fill text-primary me-2"></i>Archive Admin Panel
+        </h2>
+        <div class="d-flex gap-2">
+            <a href="{% url 'create_group' %}" class="btn btn-outline-primary">
+                <i class="bi bi-plus-circle me-1"></i>Create Group
+            </a>
+            <a href="{% url 'upload_document' %}" class="btn btn-primary">
+                <i class="bi bi-file-earmark-arrow-up me-1"></i>Upload PDF
+            </a>
+        </div>
+    </div>
+
+    <!-- Alert Messages -->
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'success' }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- Summary Stats -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="p-3 bg-white rounded shadow-sm border">
+                <div class="text-muted small">Total Groups</div>
+                <div class="fs-4 fw-bold">{{ groups.count }}</div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="p-3 bg-white rounded shadow-sm border">
+                <div class="text-muted small">Total Archived PDFs</div>
+                <div class="fs-4 fw-bold">{{ total_documents }}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- All Groups List -->
+    <h5 class="mb-3">All Company / Group Archives</h5>
+    {% if groups %}
+        <div class="list-group shadow-sm">
+            {% for grp in groups %}
+                <div class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>{{ grp.name|title }}</strong>
+                        <span class="badge bg-secondary ms-2">{{ grp.user_set.count }} members</span>
+                        <span class="badge bg-info text-dark ms-1">{{ grp.monthly_documents.count }} PDFs</span>
+                    </div>
+                    <a href="{% url 'document_list' grp.name|slugify %}" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-folder2-open me-1"></i>Open Archive
+                    </a>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="alert alert-info">
+            No groups created yet. Click <strong>Create Group</strong> above to get started.
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

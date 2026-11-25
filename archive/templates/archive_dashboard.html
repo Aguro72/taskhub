@@ -9,23 +9,26 @@
         </h2>
         <div class="d-flex gap-2">
             <a href="{% url 'create_group' %}" class="btn btn-outline-primary">
-                <i class="bi bi-plus-circle me-1"></i>Create Group
+                <i class="bi bi-plus-circle me-1"></i>Group
+            </a>
+            <a href="{% url 'manage_members' %}" class="btn btn-outline-primary">
+                <i class="bi bi-people me-1"></i>Members
             </a>
             <a href="{% url 'upload_document' %}" class="btn btn-primary">
-                <i class="bi bi-file-earmark-arrow-up me-1"></i>Upload PDF
+                <i class="bi bi-file-earmark-arrow-up me-1"></i>Upload
             </a>
-        </div>
+    </div>
     </div>
 
     <!-- Alert Messages -->
-    {% if messages %}
+<!--     {% if messages %}
         {% for message in messages %}
             <div class="alert alert-{{ message.tags|default:'success' }} alert-dismissible fade show" role="alert">
                 {{ message }}
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
         {% endfor %}
-    {% endif %}
+    {% endif %} -->
 
     <!-- Summary Stats -->
     <div class="row g-3 mb-4">

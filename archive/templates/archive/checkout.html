@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<section class="py-5 bg-light">
+    <div class="container px-4 px-lg-5 my-4">
+        <div class="row justify-content-center">
+            <div class="col-md-8 col-lg-6">
+                <div class="card shadow-sm border-0 rounded-3">
+                    <div class="card-header bg-dark text-white py-3 d-flex align-items-center justify-content-between">
+                        <span class="fw-semibold">
+                            <i class="bi-shield-lock me-2"></i>Unlock Access
+                        </span>
+                        <span class="badge bg-warning text-dark">
+                            {{ product.get_billing_type_display }}
+                        </span>
+                    </div>
+
+                    <div class="card-body p-4">
+                        <h3 class="card-title fw-bold mb-1">{{ product.name }}</h3>
+                        <p class="text-muted small mb-4">
+                            {% if product.billing_type == 'permanent' %}
+                                One-time payment for lifetime access.
+                            {% elif product.billing_type == 'monthly' %}
+                                30-day recurring access pass. Renew anytime.
+                            {% elif product.billing_type == 'timed_pass' %}
+                                Full access for {{ product.duration_days }} day{{ product.duration_days|pluralize }}.
+                            {% else %}
+                                Free access tier.
+                            {% endif %}
+                        </p>
+
+                        <div class="d-flex justify-content-between align-items-center p-3 mb-4 bg-light rounded border">
+                            <span class="text-secondary fw-semibold">Total Due</span>
+                            <span class="h3 fw-bold text-dark mb-0">&#8369;{{ product.price|floatformat:2 }}</span>
+                        </div>
+
+                        <form method="post" id="checkout-form">
+                            {% csrf_token %}
+                            <label class="form-label fw-semibold mb-2">Choose Payment Gateway</label>
+
+                            <div class="d-grid gap-2 mb-3">
+                                {% if 'paymongo' in active_gateways %}
+                                    <button type="submit" name="provider" value="paymongo"
+                                            class="btn {% if default_provider == 'paymongo' %}btn-primary{% else %}btn-outline-dark{% endif %} btn-lg d-flex align-items-center justify-content-between px-4 pay-btn">
+                                        <span>
+                                            <i class="bi-wallet2 me-2"></i>Pay with PayMongo
+                                        </span>
+                                        <small class="{% if default_provider == 'paymongo' %}opacity-75{% else %}text-muted{% endif %}">GCash / Maya / Card / QRPh</small>
+                                    </button>
+                                {% endif %}
+
+                                {% if 'xendit' in active_gateways %}
+                                    <button type="submit" name="provider" value="xendit"
+                                            class="btn {% if default_provider == 'xendit' %}btn-primary{% else %}btn-outline-dark{% endif %} btn-lg d-flex align-items-center justify-content-between px-4 pay-btn">
+                                        <span>
+                                            <i class="bi-credit-card me-2"></i>Pay with Xendit
+                                        </span>
+                                        <small class="{% if default_provider == 'xendit' %}opacity-75{% else %}text-muted{% endif %}">E-Wallets / Online Banking</small>
+                                    </button>
+                                {% endif %}
+                            </div>
+
+                            <!-- Loading state shown on submit -->
+                            <div id="checkout-loading" class="alert alert-success d-none mb-0" role="alert">
+                                <div class="d-flex align-items-center">
+                                    <strong role="status">Connecting to payment gateway...</strong>
+                                    <div class="spinner-border spinner-border-sm ms-auto" aria-hidden="true"></div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card-footer bg-white text-center py-3">
+                        <small class="text-muted">
+                            <i class="bi-check-circle me-1 text-success"></i>Instant unlock once payment is confirmed
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script>
+    $(document).ready(function () {
+        $('#checkout-form').on('submit', function () {
+            $('#checkout-loading').removeClass('d-none');
+            $('.pay-btn').addClass('disabled');
+        });
+    });
+</script>
+{% endblock %}

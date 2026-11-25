@@ -1,6 +1,6 @@
 from django.contrib import admin
 from pypdf import PdfReader
-from .models import MonthlyDocument, DocumentPage
+from .models import MonthlyDocument, DocumentPage, Product, UserProductAccess
 
 
 class DocumentPageInline(admin.TabularInline):
@@ -35,3 +35,27 @@ class MonthlyDocumentAdmin(admin.ModelAdmin):
                     for idx, page in enumerate(reader.pages, start=1)
                 ]
                 DocumentPage.objects.bulk_create(pages_to_create)
+
+
+# ==========================================
+# UNIVERSAL SUBSCRIPTION & ACCESS DASHBOARD
+# ==========================================
+
+@admin.register(Product)
+class ProductAdmin(admin.ModelAdmin):
+    list_display = ('name', 'slug', 'billing_type', 'price', 'duration_days', 'trial_days')
+    list_filter = ('billing_type',)
+    search_fields = ('name', 'slug')
+    prepopulated_fields = {'slug': ('name',)}
+
+
+@admin.register(UserProductAccess)
+class UserProductAccessAdmin(admin.ModelAdmin):
+    list_display = ('user', 'product', 'is_paid', 'trial_used', 'has_active_access', 'expires_at', 'updated_at')
+    list_filter = ('product', 'is_paid', 'trial_used')
+    search_fields = ('user__username', 'user__email', 'payment_reference')
+    readonly_fields = ('user', 'product', 'is_paid', 'has_active_access', 'payment_reference', 'updated_at')
+
+    def has_active_access(self, obj):
+        return obj.has_active_access
+    has_active_access.boolean = True

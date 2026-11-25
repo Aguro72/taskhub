@@ -1,9 +1,10 @@
 import datetime
+from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth.models import Group
 from django.core.validators import FileExtensionValidator
 from django.db import models
-
+from django.utils import timezone
 
 class MonthlyDocument(models.Model):
     YEAR_CHOICES = [(y, str(y)) for y in range(2024, 2031)]
@@ -77,3 +78,103 @@ class DocumentPage(models.Model):
 
     def __str__(self):
         return f"{self.document} - Page {self.page_number}"
+
+
+# ==========================================
+# UNIVERSAL SUBSCRIPTION & ACCESS BLUEPRINT
+# ==========================================
+
+class Product(models.Model):
+    BILLING_CHOICES = [
+        ('free', 'Free'),
+        ('permanent', 'Permanent (One-Time)'),
+        ('timed_pass', 'Timed Pass'),
+        ('monthly', 'Monthly Subscription'),
+    ]
+
+    name = models.CharField(max_length=150)
+    slug = models.SlugField(unique=True)
+    billing_type = models.CharField(
+        max_length=20,
+        choices=BILLING_CHOICES,
+        default='free',
+    )
+    duration_days = models.PositiveIntegerField(
+        default=30,
+        help_text="Used for 'timed_pass' (e.g., 7) or 'monthly' (e.g., 30). Ignored for free/permanent.",
+    )
+    trial_days = models.PositiveIntegerField(
+        default=0,
+        help_text="Set > 0 to grant an automatic free trial on the user's first visit.",
+    )
+    price = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
+
+    def __str__(self):
+        return f"{self.name} ({self.get_billing_type_display()})"
+
+
+class UserProductAccess(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='product_access',
+    )
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name='user_access',
+    )
+    is_paid = models.BooleanField(default=False)
+    trial_used = models.BooleanField(default=False)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    payment_reference = models.CharField(max_length=255, blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('user', 'product')
+        verbose_name_plural = "User Product Accesses"
+
+    @property
+    def has_active_access(self):
+        now = timezone.now()
+
+        if self.product.billing_type == 'free':
+            return True
+
+        if self.product.billing_type == 'permanent' and self.is_paid:
+            return True
+
+        if self.expires_at and self.expires_at > now:
+            return True
+
+        return False
+
+    def start_trial(self):
+        """Activates a one-time free trial if the product offers one."""
+        if not self.trial_used and self.product.trial_days > 0:
+            self.trial_used = True
+            self.expires_at = timezone.now() + timedelta(days=self.product.trial_days)
+            self.save()
+            return True
+        return False
+
+    def grant_access(self, payment_reference=None):
+        """Called by the payment webhook upon successful payment."""
+        now = timezone.now()
+        self.is_paid = True
+        if payment_reference:
+            self.payment_reference = payment_reference
+
+        if self.product.billing_type == 'permanent':
+            self.expires_at = None
+        elif self.product.billing_type in ('timed_pass', 'monthly'):
+            base_time = self.expires_at if (self.expires_at and self.expires_at > now) else now
+            days = 30 if self.product.billing_type == 'monthly' else self.product.duration_days
+            self.expires_at = base_time + timedelta(days=days)
+
+        self.save()
+
+    def __str__(self):
+        status = "Active" if self.has_active_access else "Expired/Locked"
+        return f"{self.user.username} -> {self.product.slug} [{status}]"

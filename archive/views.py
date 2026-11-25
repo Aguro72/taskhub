@@ -1,15 +1,23 @@
+from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
-from django.shortcuts import get_object_or_404, render, redirect, render
-from .models import MonthlyDocument, DocumentPage
-from django.contrib import messages
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.csrf import csrf_exempt
 from pypdf import PdfReader
+
+from .decorators import require_product
 from .forms import MonthlyDocumentUploadForm
-from django.contrib.auth import get_user_model
+from .gateways import create_checkout_session, verify_and_parse_webhook
+from .models import DocumentPage, MonthlyDocument, Product, UserProductAccess
+from django.conf import settings
 
 User = get_user_model()
+
 
 def superuser_required(user):
     if user.is_authenticated and user.is_superuser:
@@ -39,6 +47,11 @@ def document_list(request, group_name):
 
     if not (request.user.is_superuser or is_member or is_uploader):
         raise PermissionDenied
+
+    # Check subscription / free trial access for this user
+    product = Product.objects.filter(slug="document-archive").first()
+    access = UserProductAccess.objects.filter(user=request.user, product=product).first() if product else None
+    has_archive_access = request.user.is_superuser or bool(access and access.has_active_access)
 
     # Fetch all members belonging to this group
     members = group.user_set.all()
@@ -83,8 +96,31 @@ def document_list(request, group_name):
         'selected_month': int(selected_month) if selected_month.isdigit() else '',
         'year_choices': MonthlyDocument.YEAR_CHOICES,
         'month_choices': MonthlyDocument.MONTH_CHOICES,
+        'has_archive_access': has_archive_access,
+        'product': product,
     }
     return render(request, 'document_list.html', context)
+
+
+@require_product("document-archive")
+def open_document_pdf(request, doc_id):
+    doc = get_object_or_404(MonthlyDocument, id=doc_id)
+
+    # Keep your existing group security intact
+    is_member = doc.group and request.user.groups.filter(id=doc.group.id).exists()
+    is_uploader = (doc.user == request.user)
+    if not (request.user.is_superuser or is_member or is_uploader):
+        raise PermissionDenied
+
+    page_num = request.GET.get("page", "")
+    search_query = request.GET.get("search", "")
+
+    return render(request, "archive/pdf_viewer.html", {
+        "document": doc,
+        "page_num": page_num,
+        "search_query": search_query,
+    })
+
 
 
 @login_required
@@ -163,3 +199,72 @@ def manage_members(request):
         'users': users,
     })
 
+# ==========================================
+# UNIVERSAL CASHIER (CHECKOUT & WEBHOOKS)
+# ==========================================
+
+@login_required
+def archive_checkout(request, product_slug):
+    product = get_object_or_404(Product, slug=product_slug)
+    default_provider = getattr(settings, "DEFAULT_PAYMENT_GATEWAY", "paymongo")
+    active_gateways = getattr(settings, "ACTIVE_PAYMENT_GATEWAYS", ["paymongo"])
+
+    if request.method == "POST":
+        provider = request.POST.get("provider", default_provider)
+        success_url = request.build_absolute_uri(reverse("archive_checkout_success", args=[product.slug]))
+        cancel_url = request.build_absolute_uri(reverse("archive_checkout", args=[product.slug]))
+
+        try:
+            checkout_url = create_checkout_session(provider, request.user, product, success_url, cancel_url)
+            return redirect(checkout_url)
+        except Exception as e:
+            messages.error(request, f"Payment initialization failed: {e}")
+
+    return render(request, "archive/checkout.html", {
+        "product": product,
+        "default_provider": default_provider,
+        "active_gateways": active_gateways,
+    })
+
+
+@login_required
+def archive_checkout_success(request, product_slug):
+    product = get_object_or_404(Product, slug=product_slug)
+    access = UserProductAccess.objects.filter(user=request.user, product=product).first()
+
+    # Define default_url so it always has a safe fallback
+    default_url = "/"
+    user_group = request.user.groups.first()
+    if user_group:
+        from django.utils.text import slugify
+        default_url = reverse("document_list", args=[slugify(user_group.name)])
+
+    next_url = request.session.pop("post_checkout_url", default_url)
+
+    return render(request, "archive/checkout_success.html", {
+        "product": product,
+        "access": access,
+        "next_url": next_url,
+    })
+
+
+
+@csrf_exempt
+def archive_webhook(request, provider):
+    if request.method != "POST":
+        return HttpResponse(status=405)
+
+    try:
+        result = verify_and_parse_webhook(provider, request)
+    except PermissionError:
+        return HttpResponse(status=401)
+    except Exception:
+        return HttpResponse(status=400)
+
+    if result.get("paid") and result.get("user_id") and result.get("product_slug"):
+        user = get_object_or_404(User, id=result["user_id"])
+        product = get_object_or_404(Product, slug=result["product_slug"])
+        access, _ = UserProductAccess.objects.get_or_create(user=user, product=product)
+        access.grant_access(payment_reference=result.get("reference"))
+
+    return JsonResponse({"status": "ok"})

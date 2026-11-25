@@ -26,6 +26,13 @@ PAYMONGO_PUBLIC_KEY = os.environ.get('PAYMONGO_PUBLIC_KEY')
 AWS_ACCESS_KEY_ID = os.environ.get('R2_ACCESS_KEY_ID')
 AWS_SECRET_ACCESS_KEY = os.environ.get('R2_SECRET_ACCESS_KEY')
 
+# Switch between 'paymongo' and 'xendit' anytime
+DEFAULT_PAYMENT_GATEWAY = os.environ.get('DEFAULT_PAYMENT_GATEWAY', 'paymongo')
+
+# Control which gateway buttons appear on checkout.html
+ACTIVE_PAYMENT_GATEWAYS = ['paymongo']  # Change to ['xendit'] or ['paymongo', 'xendit']
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
@@ -174,8 +181,8 @@ PAYPAL_TEST = True
 PAYPAL_RECEIVER_EMAIL = 'dustinaguro@business.example.com'
 
 # Cloudflare R2 Media Storage Settings
-AWS_ACCESS_KEY_ID = '0615f0acf81db948c9f85eee618eff8f'
-AWS_SECRET_ACCESS_KEY = 'd73e83f19844007a77f2b26c385a591c99ca46ad39c1b94567fee398a3a3fd58'
+AWS_ACCESS_KEY_ID = os.environ.get('R2_ACCESS_KEY_ID')
+AWS_SECRET_ACCESS_KEY = os.environ.get('R2_SECRET_ACCESS_KEY')
 AWS_STORAGE_BUCKET_NAME = 'my-django-media'
 AWS_S3_ENDPOINT_URL = 'https://fd76dd11663145f35a2c90933a3faa87.r2.cloudflarestorage.com'
 AWS_S3_CUSTOM_DOMAIN = 'pub-9d1d1c4c490f4193a4191d4f0e7b5937.r2.dev'

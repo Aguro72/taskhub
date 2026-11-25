@@ -13,12 +13,6 @@
                 <a href="{% url 'archive_dashboard' %}" class="btn btn-outline-secondary">
                     <i class="bi bi-arrow-left me-1"></i>Back to Admin Panel
                 </a>
-                <a href="{% url 'manage_members' %}" class="btn btn-outline-primary">
-                    <i class="bi bi-people me-1"></i>Manage Members
-                </a>
-                <a href="{% url 'upload_document' %}" class="btn btn-primary">
-                    <i class="bi bi-file-earmark-arrow-up me-1"></i>Upload PDF
-                </a>
             </div>
         {% endif %}
     </div>
@@ -80,8 +74,8 @@
         {% if matching_pages %}
             <div class="list-group shadow-sm">
                 {% for page in matching_pages %}
-                    <a href="{% static 'pdfjs/web/viewer.html' %}?file={{ page.document.pdf_file.url|urlencode }}#page={{ page.page_number }}&search={{ query|urlencode }}"
-                       target="_blank"
+                    <a href="{% url 'open_document_pdf' page.document.id %}?page={{ page.page_number }}&search={{ query|urlencode }}"
+                       {% if has_archive_access %}target="_blank"{% endif %}
                        class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
                         <div>
                             <strong>{{ page.document.title }}</strong>
@@ -92,9 +86,15 @@
                                 </p>
                             {% endif %}
                         </div>
-                        <span class="badge bg-primary rounded-pill">
-                            <i class="bi bi-box-arrow-up-right me-1"></i>Page {{ page.page_number }}
-                        </span>
+                        {% if has_archive_access %}
+                            <span class="badge bg-primary rounded-pill">
+                                <i class="bi bi-box-arrow-up-right me-1"></i>Page {{ page.page_number }}
+                            </span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark rounded-pill">
+                                <i class="bi bi-lock-fill me-1"></i>{% if product and product.trial_days > 0 %}Start Trial to View{% else %}Unlock Page {{ page.page_number }}{% endif %}
+                            </span>
+                        {% endif %}
                     </a>
                 {% endfor %}
             </div>
@@ -107,16 +107,22 @@
         {% if documents %}
             <div class="list-group shadow-sm">
                 {% for doc in documents %}
-                    <a href="{% static 'pdfjs/web/viewer.html' %}?file={{ doc.pdf_file.url|urlencode }}"
-                       target="_blank"
+                    <a href="{% url 'open_document_pdf' doc.id %}"
+                       {% if has_archive_access %}target="_blank"{% endif %}
                        class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
                         <div>
                             <strong>{{ doc.title }}</strong>
                             <span class="text-muted ms-2">({{ doc.get_month_display }} {{ doc.year }})</span>
                         </div>
-                        <span class="badge bg-primary rounded-pill">
-                            <i class="bi bi-eye me-1"></i>View PDF ({{ doc.pages.count }} pages)
-                        </span>
+                        {% if has_archive_access %}
+                            <span class="badge bg-primary rounded-pill">
+                                <i class="bi bi-eye me-1"></i>View PDF ({{ doc.pages.count }} pages)
+                            </span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark rounded-pill">
+                                <i class="bi bi-lock-fill me-1"></i>{% if product and product.trial_days > 0 %}Start Free Trial{% else %}Subscribe to View{% endif %} ({{ doc.pages.count }} pages)
+                            </span>
+                        {% endif %}
                     </a>
                 {% endfor %}
             </div>

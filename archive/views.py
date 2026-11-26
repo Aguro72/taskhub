@@ -232,21 +232,31 @@ def archive_checkout_success(request, product_slug):
     product = get_object_or_404(Product, slug=product_slug)
     access = UserProductAccess.objects.filter(user=request.user, product=product).first()
 
-    # Define default_url so it always has a safe fallback
-    default_url = "/"
-    user_group = request.user.groups.first()
-    if user_group:
-        from django.utils.text import slugify
-        default_url = reverse("document_list", args=[slugify(user_group.name)])
+    # 1. Resolve the destination URL:
+    #    - Uses product.landing_url if set on a new standalone service in Admin
+    #    - Otherwise resolves the user's dynamic group document list (/archive/<group_slug>/)
+    if getattr(product, "landing_url", None):
+        default_url = product.landing_url
+    else:
+        default_url = "/"
+        user_group = request.user.groups.first()
+        if user_group:
+            from django.utils.text import slugify
+            default_url = reverse("document_list", args=[slugify(user_group.name)])
 
-    next_url = request.session.pop("post_checkout_url", default_url)
+    # 2. MANUAL SWITCH FOR "CONTINUE TO SERVICE" BUTTON:
+    # Option A (ACTIVE): Always land on the document list (/archive/<group_slug>/)
+    request.session.pop("post_checkout_url", None)
+    next_url = default_url
+
+    # Option B (COMMENTED OUT): Return to the specific PDF view page they clicked
+    # next_url = request.session.pop("post_checkout_url", default_url)
 
     return render(request, "archive/checkout_success.html", {
         "product": product,
         "access": access,
         "next_url": next_url,
     })
-
 
 
 @csrf_exempt

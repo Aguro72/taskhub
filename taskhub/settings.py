@@ -19,10 +19,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 # load our environmental variable
-load_dotenv()
+load_dotenv(BASE_DIR / '.env')
 
 PAYMONGO_SECRET_KEY = os.environ.get('PAYMONGO_SECRET_KEY')
 PAYMONGO_PUBLIC_KEY = os.environ.get('PAYMONGO_PUBLIC_KEY')
+PAYMONGO_WEBHOOK_SECRET = os.environ.get('PAYMONGO_WEBHOOK_SECRET')
+
 AWS_ACCESS_KEY_ID = os.environ.get('R2_ACCESS_KEY_ID')
 AWS_SECRET_ACCESS_KEY = os.environ.get('R2_SECRET_ACCESS_KEY')
 

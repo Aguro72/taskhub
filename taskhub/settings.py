@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     'paypal.standard.ipn',
     'storages',
     'archive',
+    'inbox',
 ]
 
 MIDDLEWARE = [

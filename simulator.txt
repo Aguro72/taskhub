@@ -1,0 +1,10 @@
+python -c "import requests; r = requests.post('http://127.0.0.1' + ':8000/archive/subscribe/webhook/paymongo/', json={'data':{'attributes':{'type':'checkout_session.payment.paid','data':{'id':'cs_test_local_12345','attributes':{'metadata':{'user_id':'15','product_slug':'document-archive'}}}}}}); print(r.status_code, r.text)"
+
+git status
+git add archive/views.py
+git commit -m "Route Continue to Service button to dynamic group document list"
+git push
+
+workon taskhub-env
+git pull
+python manage.py collectstatic --noinput

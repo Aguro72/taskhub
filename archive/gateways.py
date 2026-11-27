@@ -74,7 +74,7 @@ def create_checkout_session(provider, user, product, success_url, cancel_url):
             "authorization": f"Basic {auth_header}",
         }
         resp = requests.post(
-            "https://xendit.co",
+            "https://api.xendit.co/sessions",
             json=payload,
             headers=headers,
             timeout=15,

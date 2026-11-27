@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">
+                <i class="bi bi-inbox-fill me-2"></i>Universal Inbox
+            </h2>
+            <p class="text-muted mb-0">Synced Gmail messages across TaskHub products</p>
+        </div>
+        <form method="post" id="sync-form">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-dark" id="sync-btn">
+                <i class="bi bi-arrow-repeat me-1" id="sync-icon"></i> Sync Unread Gmail
+            </button>
+        </form>
+    </div>
+
+    <div class="list-group shadow-sm">
+        {% for mail in emails %}
+            <div class="list-group-item p-3">
+                <div class="d-flex justify-content-between align-items-start mb-1">
+                    <h6 class="fw-bold mb-0">{{ mail.subject|default:"(No Subject)" }}</h6>
+                    <small class="text-muted">{{ mail.received_at|date:"M d, Y h:i A" }}</small>
+                </div>
+                <div class="small text-muted mb-2">
+                    <i class="bi bi-envelope me-1"></i>{{ mail.sender }}
+                    <span class="badge bg-secondary ms-2">{{ mail.category }}</span>
+                    {% if mail.is_processed %}
+                        <span class="badge bg-success ms-1">
+                            <i class="bi bi-check-circle me-1"></i>Claimed ({{ mail.claimed_by_app }})
+                        </span>
+                    {% else %}
+                        <span class="badge bg-warning text-dark ms-1">Unclaimed</span>
+                    {% endif %}
+                </div>
+                <pre class="bg-light p-3 border rounded small mb-0" style="white-space: pre-wrap;">{{ mail.body_text|truncatechars:600 }}</pre>
+            </div>
+        {% empty %}
+            <div class="list-group-item text-center text-muted py-5">
+                <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                No emails synced yet. Click <strong>Sync Unread Gmail</strong> to pull your latest messages.
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<style>
+  @keyframes spin-sync {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  .spin-sync {
+    display: inline-block;
+    animation: spin-sync 1s linear infinite;
+  }
+</style>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const syncForm = document.getElementById("sync-form");
+    const syncIcon = document.getElementById("sync-icon");
+    const csrfInput = syncForm ? syncForm.querySelector('input[name="csrfmiddlewaretoken"]') : null;
+    if (!csrfInput) return;
+
+    let isSyncing = false;
+
+    setInterval(async () => {
+      if (isSyncing) return;
+      isSyncing = true;
+      if (syncIcon) syncIcon.classList.add("spin-sync");
+
+      try {
+        const response = await fetch(window.location.href, {
+          method: "POST",
+          headers: {
+            "X-CSRFToken": csrfInput.value,
+            "X-Requested-With": "XMLHttpRequest"
+          }
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          if (data.new_count > 0) {
+            window.location.reload();
+          }
+        }
+      } catch (err) {
+        console.error("Auto-sync error:", err);
+      } finally {
+        isSyncing = false;
+        if (syncIcon) syncIcon.classList.remove("spin-sync");
+      }
+    }, 5000);
+  });
+</script>
+{% endblock %}

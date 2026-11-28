@@ -44,7 +44,7 @@ SECRET_KEY = 'django-insecure-^o3vp#f&8#4wy1ei_+pp$-jl_usmok+qlczvhx72fdu=wy+#=8
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['taskhub.pythonanywhere.com', '127.0.0.1']
+ALLOWED_HOSTS = ['taskhub.pythonanywhere.com', '127.0.0.1', '10.34.13.145']
 
 CSRF_TRUSTED_ORIGINS = [
     'http://taskhub.pythonanywhere.com',
@@ -70,6 +70,7 @@ INSTALLED_APPS = [
     'storages',
     'archive',
     'inbox',
+    'sms_inbox',
 ]
 
 MIDDLEWARE = [

@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">
+                <i class="bi bi-chat-dots-fill me-2"></i>SMS Inbox
+            </h2>
+            <p class="text-muted mb-0">Live SMS messages forwarded from phone</p>
+        </div>
+        <span class="badge bg-dark px-3 py-2">
+            <i class="bi bi-broadcast me-1"></i> Listening
+        </span>
+    </div>
+
+    <div class="list-group shadow-sm" id="sms-list" data-latest-id="{{ sms_list.0.id|default:0 }}">
+        {% for sms in sms_list %}
+            <div class="list-group-item p-3">
+                <div class="d-flex justify-content-between align-items-start mb-1">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-phone me-1"></i>{{ sms.sender }}</h6>
+                    <small class="text-muted">{{ sms.received_at|date:"M d, Y h:i A" }}</small>
+                </div>
+                <pre class="bg-light p-3 border rounded small mb-0 mt-2" style="white-space: pre-wrap;">{{ sms.message_text }}</pre>
+            </div>
+        {% empty %}
+            <div class="list-group-item text-center text-muted py-5">
+                <i class="bi bi-chat-square-text fs-1 d-block mb-2"></i>
+                No SMS received yet. Send a test text to your phone to verify.
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const listEl = document.getElementById("sms-list");
+    let currentLatestId = parseInt(listEl.dataset.latestId || "0", 10);
+
+    setInterval(async () => {
+      try {
+        const response = await fetch(window.location.href, {
+          headers: { "X-Requested-With": "XMLHttpRequest" }
+        });
+        if (response.ok) {
+          const data = await response.json();
+          if (data.latest_id > currentLatestId) {
+            window.location.reload();
+          }
+        }
+      } catch (err) {
+        console.error("SMS poll error:", err);
+      }
+    }, 5000);
+  });
+</script>
+{% endblock %}

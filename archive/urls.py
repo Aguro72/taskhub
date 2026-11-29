@@ -10,5 +10,7 @@ urlpatterns = [
     path('subscribe/<slug:product_slug>/', views.archive_checkout, name='archive_checkout'),
     path('subscribe/<slug:product_slug>/success/', views.archive_checkout_success, name='archive_checkout_success'),
     path('subscribe/webhook/<str:provider>/', views.archive_webhook, name='archive_webhook'),
+    path('subscribe/<slug:product_slug>/qr/', views.archive_qr_checkout, name='archive_qr_checkout'),
+    path('subscribe/<slug:product_slug>/qr/status/', views.archive_qr_status, name='archive_qr_status'),
     path('<str:group_name>/', views.document_list, name='document_list'),
 ]

@@ -4,6 +4,7 @@ import hmac
 import json
 import os
 import requests
+from django.urls import reverse
 
 
 def create_checkout_session(provider, user, product, success_url, cancel_url):
@@ -81,8 +82,13 @@ def create_checkout_session(provider, user, product, success_url, cancel_url):
         )
         resp.raise_for_status()
         return resp.json()["invoice_url"]
+        
+    elif provider == "qr_sms":
+        return reverse("archive_qr_checkout", args=[product.slug])
 
     raise ValueError(f"Unsupported payment provider: {provider}")
+
+
 
 
 def verify_and_parse_webhook(provider, request):

@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<section class="py-5 bg-light">
+    <div class="container px-4 px-lg-5 my-4">
+        <div class="row justify-content-center">
+            <div class="col-md-8 col-lg-5">
+                <div class="card shadow-sm border-0 rounded-3">
+                    <div class="card-header bg-dark text-white py-3 d-flex align-items-center justify-content-between">
+                        <span class="fw-semibold">
+                            <i class="bi-qr-code-scan me-2"></i>QR Payment
+                        </span>
+                        <span class="badge bg-info text-dark">GCash / Maya</span>
+                    </div>
+
+                    <div class="card-body p-4 text-center">
+                        <h4 class="fw-bold mb-1">{{ product.name }}</h4>
+                        <p class="text-muted small mb-3">Scan QR code, pay exact amount, and enter your Reference #.</p>
+
+                        <div class="p-3 mb-3 bg-light rounded border">
+                            <div class="text-secondary small fw-semibold">Exact Amount to Send</div>
+                            <div class="h2 fw-bold text-primary mb-0">₱{{ product.price|floatformat:2 }}</div>
+                        </div>
+
+                        {% if messages %}
+                            {% for message in messages %}
+                                <div class="alert alert-danger py-2 small">{{ message }}</div>
+                            {% endfor %}
+                        {% endif %}
+
+                        <!-- QR Code Display (Served from Cloudflare R2) -->
+                        <div class="mb-3">
+                            <div class="p-3 bg-white border rounded-3 d-inline-block shadow-sm">
+                                {% if active_qr_url %}
+                                    <img id="payment-qr-img"
+                                         src="{{ active_qr_url }}"
+                                         alt="GCash / Maya QR Code"
+                                         style="width: 210px; height: 210px; object-fit: contain;">
+                                {% else %}
+                                    <div class="text-muted small py-5 px-3">
+                                        QR code not uploaded yet.<br>Upload it in Django Admin → Products.
+                                    </div>
+                                {% endif %}
+                            </div>
+
+                            {% if active_qr_url %}
+                                <div class="mt-2">
+                                    <button type="button"
+                                            onclick="downloadQRCode('{{ active_qr_url }}', '{{ product.slug }}-qr.png')"
+                                            class="btn btn-sm btn-outline-primary">
+                                        <i class="bi-download me-1"></i>Download QR Code
+                                    </button>
+                                </div>
+                            {% endif %}
+                        </div>
+
+
+                        {% if claim and claim.status == 'PENDING' %}
+                            <!-- WAITING FOR SMS MATCH -->
+                            <div class="alert alert-primary text-start mt-2" role="alert">
+                                <div class="d-flex align-items-center mb-2">
+                                    <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+                                    <strong>Waiting for SMS Confirmation...</strong>
+                                </div>
+                                <p class="small mb-1">
+                                    Matching Ref #: <strong>{{ claim.reference_number }}</strong>
+                                </p>
+                                <p class="small text-muted mb-0">
+                                    This page will unlock automatically once your payment SMS arrives.
+                                </p>
+                            </div>
+
+                            <!-- DELAYED SMS SUPPORT BOX (Hidden for the first 60 seconds) -->
+                            <div id="delayed-support-box" class="alert alert-warning text-start d-none mt-2" role="alert">
+                                <div class="fw-semibold small mb-1">
+                                    <i class="bi-exclamation-triangle-fill me-1"></i>Taking longer than expected?
+                                </div>
+                                <p class="small mb-2">
+                                    Telco SMS delivery can occasionally take a minute. If you already paid, send us your receipt screenshot with Ref # <strong>{{ claim.reference_number }}</strong> for instant manual approval:
+                                </p>
+                                <div class="d-flex gap-2">
+                                    <!-- Update href with your Messenger link, Viber, or support email -->
+                                    <a href="https://m.me" target="_blank" class="btn btn-sm btn-dark">
+                                        <i class="bi-messenger me-1"></i>Message Support
+                                    </a>
+                                    <a href="mailto:support@://taskhub.com{{ claim.reference_number }}" class="btn btn-sm btn-outline-dark">
+                                        <i class="bi-envelope me-1"></i>Email Receipt
+                                    </a>
+                                </div>
+                            </div>
+
+                            <!-- Allow fixing a typo in the Ref # -->
+                            <form method="post" class="mt-3 text-start">
+                                {% csrf_token %}
+                                <label class="form-label small text-muted">Typed the wrong Reference #? Update it below:</label>
+                                <div class="input-group input-group-sm">
+                                    <input type="text" name="reference_number" class="form-control" value="{{ claim.reference_number }}" required>
+                                    <button type="submit" class="btn btn-outline-secondary">Update Ref #</button>
+                                </div>
+                            </form>
+
+                            <script>
+                                const statusUrl = "{% url 'archive_qr_status' product.slug %}";
+                                const successUrl = "{% url 'archive_checkout_success' product.slug %}";
+
+                                // 1. Poll server every 3 seconds for automatic unlock
+                                const checkPayment = setInterval(() => {
+                                    fetch(statusUrl)
+                                        .then(res => res.json())
+                                        .then(data => {
+                                            if (data.is_unlocked) {
+                                                clearInterval(checkPayment);
+                                                window.location.href = successUrl;
+                                            }
+                                        })
+                                        .catch(err => console.error(err));
+                                }, 3000);
+
+                                // 2. Show support contact box if still waiting after 60 seconds (60,000 ms)
+                                setTimeout(() => {
+                                    const supportBox = document.getElementById('delayed-support-box');
+                                    if (supportBox) {
+                                        supportBox.classList.remove('d-none');
+                                    }
+                                }, 60000);
+                            </script>
+
+                        {% else %}
+                            <!-- REFERENCE NUMBER INPUT FORM -->
+                            <form method="post" class="text-start mt-2">
+                                {% csrf_token %}
+                                <div class="mb-3">
+                                    <label for="reference_number" class="form-label fw-semibold">
+                                        GCash / Maya Reference Number
+                                    </label>
+                                    <input type="text"
+                                           id="reference_number"
+                                           name="reference_number"
+                                           class="form-control form-control-lg text-center fw-bold"
+                                           placeholder="e.g. 1002345678912"
+                                           required
+                                           autocomplete="off">
+                                </div>
+                                <div class="d-grid">
+                                    <button type="submit" class="btn btn-primary btn-lg">
+                                        <i class="bi-check2-circle me-1"></i>Verify & Unlock
+                                    </button>
+                                </div>
+                            </form>
+                        {% endif %}
+                    </div>
+
+                    <div class="card-footer bg-white text-center py-3">
+                        <a href="{% url 'archive_checkout' product.slug %}" class="text-decoration-none small text-muted">
+                            <i class="bi-arrow-left me-1"></i>Choose a different payment method
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+<script>
+    async function downloadQRCode(imageUrl, filename) {
+        try {
+            const response = await fetch(imageUrl);
+            const blob = await response.blob();
+            const blobUrl = window.URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            link.href = blobUrl;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.URL.revokeObjectURL(blobUrl);
+        } catch (err) {
+            // Fallback: open image in new tab so user can long-press -> Save Image
+            window.open(imageUrl, '_blank');
+        }
+    }
+</script>
+
+{% endblock %}

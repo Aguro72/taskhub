@@ -58,6 +58,19 @@
                                         <small class="{% if default_provider == 'xendit' %}opacity-75{% else %}text-muted{% endif %}">E-Wallets / Online Banking</small>
                                     </button>
                                 {% endif %}
+
+                                {% if 'qr_sms' in active_gateways %}
+                                    <button type="submit" name="provider" value="qr_sms"
+                                            class="btn {% if default_provider == 'qr_sms' %}btn-primary{% else %}btn-outline-dark{% endif %} btn-lg d-flex align-items-center justify-content-between px-4 pay-btn">
+                                        <span>
+                                            <i class="bi-qr-code-scan me-2"></i>Pay via GCash / Maya QR
+                                        </span>
+                                        <small class="{% if default_provider == 'qr_sms' %}opacity-75{% else %}text-muted{% endif %}">Instant Auto-Verify</small>
+                                    </button>
+                                {% endif %}
+
+
+
                             </div>
 
                             <!-- Loading state shown on submit -->

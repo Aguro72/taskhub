@@ -109,6 +109,13 @@ class Product(models.Model):
     )
     price = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
 
+    qr_code = models.ImageField(
+        upload_to='archive/qr_codes/',
+        blank=True,
+        null=True,
+        help_text="Upload your GCash or Maya QR code image (stored on Cloudflare R2).",
+    )
+
     def __str__(self):
         return f"{self.name} ({self.get_billing_type_display()})"
 
@@ -178,3 +185,38 @@ class UserProductAccess(models.Model):
     def __str__(self):
         status = "Active" if self.has_active_access else "Expired/Locked"
         return f"{self.user.username} -> {self.product.slug} [{status}]"
+
+
+
+
+
+class QRPaymentClaim(models.Model):
+    STATUS_CHOICES = [
+        ('PENDING', 'Pending SMS Match'),
+        ('VERIFIED', 'Verified & Unlocked'),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='qr_payment_claims',
+    )
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name='qr_payment_claims',
+    )
+    reference_number = models.CharField(max_length=100, unique=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
+    matched_sms = models.OneToOneField(
+        'sms_inbox.ReceivedSMS',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='qr_claim',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.user.username} | {self.product.slug} | Ref: {self.reference_number} [{self.status}]"

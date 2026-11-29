@@ -1,6 +1,7 @@
 from django.contrib import admin
 from pypdf import PdfReader
-from .models import MonthlyDocument, DocumentPage, Product, UserProductAccess
+from django.utils import timezone
+from .models import MonthlyDocument, DocumentPage, Product, UserProductAccess, QRPaymentClaim
 
 
 class DocumentPageInline(admin.TabularInline):
@@ -36,6 +37,27 @@ class MonthlyDocumentAdmin(admin.ModelAdmin):
                 ]
                 DocumentPage.objects.bulk_create(pages_to_create)
 
+@admin.action(description="Manually verify & unlock selected QR claims")
+def approve_qr_claims(modeladmin, request, queryset):
+    for claim in queryset.filter(status='PENDING'):
+        claim.status = 'VERIFIED'
+        claim.verified_at = timezone.now()
+        claim.save()
+
+        access, _ = UserProductAccess.objects.get_or_create(
+            user=claim.user,
+            product=claim.product,
+        )
+        access.grant_access(payment_reference=claim.reference_number)
+
+@admin.register(QRPaymentClaim)
+class QRPaymentClaimAdmin(admin.ModelAdmin):
+    list_display = ('reference_number', 'user', 'product', 'status', 'created_at', 'verified_at')
+    list_filter = ('status', 'product', 'created_at')
+    search_fields = ('reference_number', 'user__username', 'user__email')
+    readonly_fields = ('created_at', 'verified_at')
+    actions = [approve_qr_claims]
+
 
 # ==========================================
 # UNIVERSAL SUBSCRIPTION & ACCESS DASHBOARD
@@ -43,11 +65,14 @@ class MonthlyDocumentAdmin(admin.ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ('name', 'slug', 'billing_type', 'price', 'duration_days', 'trial_days')
+    list_display = ('name', 'slug', 'billing_type', 'price', 'duration_days', 'trial_days', 'has_qr')
     list_filter = ('billing_type',)
     search_fields = ('name', 'slug')
     prepopulated_fields = {'slug': ('name',)}
 
+    @admin.display(boolean=True, description="QR Uploaded")
+    def has_qr(self, obj):
+        return bool(obj.qr_code)
 
 @admin.register(UserProductAccess)
 class UserProductAccessAdmin(admin.ModelAdmin):

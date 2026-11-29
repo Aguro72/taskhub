@@ -16,8 +16,16 @@ from .gateways import create_checkout_session, verify_and_parse_webhook
 from .models import DocumentPage, MonthlyDocument, Product, UserProductAccess
 from django.conf import settings
 
+from django.utils import timezone
+from sms_inbox.models import ReceivedSMS
+from .models import DocumentPage, MonthlyDocument, Product, UserProductAccess, QRPaymentClaim
+import re
+
 User = get_user_model()
 
+def _extract_sms_amount(text):
+    match = re.search(r'(?:PHP|₱)\s*([\d,]+\.\d{2})', text)
+    return float(match.group(1).replace(',', '')) if match else None
 
 def superuser_required(user):
     if user.is_authenticated and user.is_superuser:
@@ -206,19 +214,15 @@ def manage_members(request):
 @login_required
 def archive_checkout(request, product_slug):
     product = get_object_or_404(Product, slug=product_slug)
-    default_provider = getattr(settings, "DEFAULT_PAYMENT_GATEWAY", "paymongo")
-    active_gateways = getattr(settings, "ACTIVE_PAYMENT_GATEWAYS", ["paymongo"])
+    default_provider = getattr(settings, "DEFAULT_PAYMENT_GATEWAY", "qr_sms")
+    active_gateways = getattr(settings, "ACTIVE_PAYMENT_GATEWAYS", ["qr_sms"])
 
     if request.method == "POST":
         provider = request.POST.get("provider", default_provider)
         success_url = request.build_absolute_uri(reverse("archive_checkout_success", args=[product.slug]))
         cancel_url = request.build_absolute_uri(reverse("archive_checkout", args=[product.slug]))
-
-        try:
-            checkout_url = create_checkout_session(provider, request.user, product, success_url, cancel_url)
-            return redirect(checkout_url)
-        except Exception as e:
-            messages.error(request, f"Payment initialization failed: {e}")
+        checkout_url = create_checkout_session(provider, request.user, product, success_url, cancel_url)
+        return redirect(checkout_url)
 
     return render(request, "archive/checkout.html", {
         "product": product,
@@ -278,3 +282,79 @@ def archive_webhook(request, provider):
         access.grant_access(payment_reference=result.get("reference"))
 
     return JsonResponse({"status": "ok"})
+
+@login_required
+def archive_qr_checkout(request, product_slug):
+    product = get_object_or_404(Product, slug=product_slug)
+
+    # Check if user already has an active/pending claim for this product
+    claim = QRPaymentClaim.objects.filter(
+        user=request.user, product=product, status='PENDING'
+    ).first()
+
+    if request.method == "POST":
+        ref_num = request.POST.get("reference_number", "").strip()
+
+        if not ref_num:
+            messages.error(request, "Please enter your GCash or Maya Reference Number.")
+            return redirect("archive_qr_checkout", product_slug=product.slug)
+
+        # Prevent reusing a Reference Number already verified or claimed by someone else
+        existing_ref = QRPaymentClaim.objects.filter(reference_number__iexact=ref_num).first()
+        if existing_ref:
+            if existing_ref.status == 'VERIFIED' or existing_ref.user != request.user:
+                messages.error(request, "This Reference Number has already been used.")
+                return redirect("archive_qr_checkout", product_slug=product.slug)
+
+        # Create or update the user's pending claim with the entered Ref #
+        if claim:
+            claim.reference_number = ref_num
+            claim.save()
+        else:
+            claim = QRPaymentClaim.objects.create(
+                user=request.user,
+                product=product,
+                reference_number=ref_num,
+                status='PENDING',
+            )
+
+        # INSTANT CHECK: Did the GCash/Maya SMS arrive BEFORE the user clicked Submit?
+        matching_sms = ReceivedSMS.objects.filter(
+            message_text__icontains=ref_num,
+            qr_claim__isnull=True,
+        ).filter(
+            Q(sender__icontains="GCash") | Q(sender__icontains="Maya") | Q(sender__icontains="PayMaya")
+        ).first()
+
+        if matching_sms:
+            paid_amount = _extract_sms_amount(matching_sms.message_text)
+            if paid_amount is None or paid_amount >= float(product.price):
+                claim.status = 'VERIFIED'
+                claim.matched_sms = matching_sms
+                claim.verified_at = timezone.now()
+                claim.save()
+
+                access, _ = UserProductAccess.objects.get_or_create(user=request.user, product=product)
+                access.grant_access(payment_reference=ref_num)
+                return redirect("archive_checkout_success", product_slug=product.slug)
+            else:
+                messages.error(
+                    request,
+                    f"Amount received (₱{paid_amount:.2f}) is less than ₱{product.price:.2f}."
+                )
+
+    active_qr_url = product.qr_code.url if product.qr_code else None
+
+    return render(request, "archive/qr_checkout.html", {
+        "product": product,
+        "claim": claim,
+        "active_qr_url": active_qr_url,
+    })
+
+
+@login_required
+def archive_qr_status(request, product_slug):
+    product = get_object_or_404(Product, slug=product_slug)
+    access = UserProductAccess.objects.filter(user=request.user, product=product).first()
+    is_unlocked = bool(access and access.has_active_access)
+    return JsonResponse({"is_unlocked": is_unlocked})

@@ -3,12 +3,18 @@ from pypdf import PdfReader
 from django.utils import timezone
 from .models import MonthlyDocument, DocumentPage, Product, UserProductAccess, QRPaymentClaim
 
+from django.contrib import admin
+from .models import GroupProfile
+
+@admin.register(GroupProfile)
+class GroupProfileAdmin(admin.ModelAdmin):
+    list_display = ('group', 'company_name', 'address', 'created_by', 'created_at')
+    search_fields = ('group__name', 'company_name', 'address', 'created_by__username')
 
 class DocumentPageInline(admin.TabularInline):
     model = DocumentPage
     extra = 0
     fields = ('page_number', 'keywords')
-
 
 @admin.register(MonthlyDocument)
 class MonthlyDocumentAdmin(admin.ModelAdmin):

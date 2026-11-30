@@ -13,7 +13,7 @@ from pypdf import PdfReader
 from .decorators import require_product
 from .forms import MonthlyDocumentUploadForm
 from .gateways import create_checkout_session, verify_and_parse_webhook
-from .models import DocumentPage, MonthlyDocument, Product, UserProductAccess
+from .models import DocumentPage, MonthlyDocument, Product, UserProductAccess, GroupProfile
 from django.conf import settings
 
 from django.utils import timezone
@@ -129,25 +129,61 @@ def open_document_pdf(request, doc_id):
         "search_query": search_query,
     })
 
-
-
 @login_required
-@user_passes_test(superuser_required)
 def create_group(request):
     if request.method == 'POST':
-        group_name = request.POST.get('name', '').strip()
+        group_name = request.POST.get('group_name', '').strip().lower()
+        company_name = request.POST.get('company_name', '').strip()
+        address = request.POST.get('address', '').strip()
 
-        if not group_name:
-            messages.error(request, "Group name cannot be empty.")
-        elif Group.objects.filter(name__iexact=group_name).exists():
-            messages.warning(request, f"A group named '{group_name}' already exists.")
-        else:
-            Group.objects.create(name=group_name)
-            messages.success(request, f"Group '{group_name}' was created successfully!")
+        if not group_name or not company_name or not address:
+            messages.error(request, "All fields (Group Slug, Complete Company Name, and Address) are required.")
             return redirect('create_group')
 
-    groups = Group.objects.all().order_by('name')
-    return render(request, 'create_group.html', {'groups': groups})
+        if Group.objects.filter(name__iexact=group_name).exists():
+            messages.error(request, f"A group named '{group_name}' already exists.")
+            return redirect('create_group')
+
+        # 1. Create the Django Group
+        group = Group.objects.create(name=group_name)
+
+        # 2. Save Company Name, Address, and Creator
+        GroupProfile.objects.create(
+            group=group,
+            company_name=company_name,
+            address=address,
+            created_by=request.user
+        )
+
+        # 3. Automatically add the creator as a member of this group
+        request.user.groups.add(group)
+
+        messages.success(request, f"Group '{company_name}' created successfully!")
+        return redirect('create_group')
+
+    # --- Filtering Existing Groups ---
+    search_query = request.GET.get('q', '').strip()
+
+    if request.user.is_superuser:
+        # Superuser sees ALL groups + search filter
+        groups = Group.objects.select_related('profile', 'profile__created_by').all().order_by('-id')
+        if search_query:
+            groups = groups.filter(
+                Q(name__icontains=search_query) |
+                Q(profile__company_name__icontains=search_query) |
+                Q(profile__address__icontains=search_query) |
+                Q(profile__created_by__username__icontains=search_query)
+            )
+    else:
+        # Regular users ONLY see groups they created
+        groups = Group.objects.select_related('profile').filter(
+            profile__created_by=request.user
+        ).order_by('-id')
+
+    return render(request, 'create_group.html', {
+        'groups': groups,
+        'search_query': search_query,
+    })
 
 @login_required
 @user_passes_test(superuser_required)

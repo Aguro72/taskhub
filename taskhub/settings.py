@@ -17,7 +17,7 @@ AWS_ACCESS_KEY_ID = os.environ.get('R2_ACCESS_KEY_ID')
 AWS_SECRET_ACCESS_KEY = os.environ.get('R2_SECRET_ACCESS_KEY')
 
 # Switch between 'paymongo' and 'xendit' anytime
-# DEFAULT_PAYMENT_GATEWAY = os.environ.get('DEFAULT_PAYMENT_GATEWAY', 'paymongo')
+# DEFAULT_PAYMENT_GATEWAY = os.environ.get('DEFAULT_PAYMENT_GATEWAY', 'paymongo')       
 DEFAULT_PAYMENT_GATEWAY = "qr_sms"
 
 # Control which gateway buttons appear on checkout.html
@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     'archive',
     'inbox',
     'sms_inbox',
+    'logistics',
 ]
 
 MIDDLEWARE = [

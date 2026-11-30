@@ -1,10 +1,36 @@
 import datetime
 from datetime import timedelta
 from django.conf import settings
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, User
 from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils import timezone
+
+class GroupProfile(models.Model):
+    group = models.OneToOneField(
+        Group,
+        on_delete=models.CASCADE,
+        related_name='profile'
+    )
+    company_name = models.CharField(
+        max_length=255,
+        help_text="Complete legal/business name for courier sender auto-fill (e.g., FPG Mercantile Insurance Co., Inc.)"
+    )
+    address = models.TextField(
+        help_text="Complete sender address (e.g., Cagayan de Oro City, Misamis Oriental)"
+    )
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_groups'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.company_name} ({self.group.name})"
+
 
 class MonthlyDocument(models.Model):
     YEAR_CHOICES = [(y, str(y)) for y in range(2024, 2031)]

@@ -1,67 +1,133 @@
-{% extends 'base.html' %}
+{% extends "base.html" %}
 
 {% block content %}
-<div class="container py-5" style="max-width: 700px;">
-    <!-- Header & Back to Admin Panel Button -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
-        <h2 class="mb-2 mb-md-0">
+<div class="container py-4" style="max-width: 820px;">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold mb-0">
             <i class="bi bi-people-fill text-primary me-2"></i>Create New Group
         </h2>
         {% if request.user.is_superuser %}
-            <a href="{% url 'archive_dashboard' %}" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left me-1"></i>Back to Admin Panel
+            <a href="/archive/" class="btn btn-outline-secondary btn-sm">
+                &larr; Back to Admin Panel
             </a>
         {% endif %}
     </div>
 
-    <!-- Alert Messages -->
-<!--     {% if messages %}
+    {% if messages %}
         {% for message in messages %}
-            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
                 {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         {% endfor %}
-    {% endif %} -->
+    {% endif %}
 
-    <!-- Create Group Form -->
-    <form method="post" class="bg-white p-4 rounded shadow-sm border mb-5">
-        {% csrf_token %}
-        <div class="mb-3">
-            <label for="groupName" class="form-label fw-bold">Group / Company Name</label>
-            <input type="text"
-                   id="groupName"
-                   name="name"
-                   class="form-control"
-                   placeholder="e.g., fpg mercantile"
-                   required>
-            <div class="form-text">
-                This will automatically generate an archive URL at <code>/archive/&lt;group-name&gt;/</code>.
-            </div>
+    <!-- Create Group Card -->
+    <div class="card shadow-sm border-0 mb-5">
+        <div class="card-body p-4">
+            <form method="POST">
+                {% csrf_token %}
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Group Short Name (Archive Slug)</label>
+                    <input type="text" name="group_name" class="form-control"
+                           placeholder="e.g., fpg mercantile" required>
+                    <div class="form-text">
+                        This will automatically generate an archive URL at <code>/archive/&lt;group-name&gt;/</code>.
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Complete Company Name</label>
+                    <input type="text" name="company_name" class="form-control"
+                           placeholder="e.g., FPG Mercantile Insurance Co., Inc." required>
+                    <div class="form-text">
+                        Used to auto-fill Sender Name in the Courier &amp; Logistics Hub.
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">Complete Company Address</label>
+                    <textarea name="address" rows="2" class="form-control"
+                              placeholder="e.g., Cagayan de Oro City, Misamis Oriental" required></textarea>
+                    <div class="form-text">
+                        Used to auto-fill Sender Address in the Courier &amp; Logistics Hub.
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-plus-circle me-1"></i> Create Group
+                </button>
+            </form>
         </div>
-        <button type="submit" class="btn btn-primary">
-            <i class="bi bi-plus-circle me-1"></i>Create Group
-        </button>
-    </form>
+    </div>
 
-    <!-- Existing Groups List -->
-    <h5 class="mb-3">Existing Groups ({{ groups.count }})</h5>
+    <!-- Existing Groups Header + Superuser Search -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h5 class="fw-bold mb-0">
+            {% if request.user.is_superuser %}
+                All Existing Groups ({{ groups|length }})
+            {% else %}
+                My Created Groups ({{ groups|length }})
+            {% endif %}
+        </h5>
+
+        {% if request.user.is_superuser %}
+            <form method="GET" class="d-flex" style="max-width: 320px;">
+                <input type="text" name="q" value="{{ search_query }}"
+                       class="form-control form-control-sm me-2"
+                       placeholder="Search group, company, or creator...">
+                <button type="submit" class="btn btn-sm btn-outline-primary">Search</button>
+                {% if search_query %}
+                    <a href="{% url 'create_group' %}" class="btn btn-sm btn-outline-secondary ms-1">Clear</a>
+                {% endif %}
+            </form>
+        {% endif %}
+    </div>
+
+    <!-- Groups List -->
     {% if groups %}
         <div class="list-group shadow-sm">
             {% for grp in groups %}
-                <div class="list-group-item d-flex justify-content-between align-items-center">
+                <div class="list-group-item d-flex justify-content-between align-items-center py-3">
                     <div>
-                        <strong>{{ grp.name }}</strong>
-                        <span class="badge bg-secondary ms-2">{{ grp.user_set.count }} members</span>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-bold">{{ grp.name }}</span>
+                            <span class="badge bg-secondary">{{ grp.user_set.count }} members</span>
+                            {% if request.user.is_superuser and grp.profile.created_by %}
+                                <span class="badge bg-light text-dark border">
+                                    Created by: {{ grp.profile.created_by.username }}
+                                </span>
+                            {% endif %}
+                        </div>
+
+                        {% if grp.profile %}
+                            <div class="small text-dark mt-1 fw-medium">
+                                {{ grp.profile.company_name }}
+                            </div>
+                            <div class="small text-muted">
+                                {{ grp.profile.address }}
+                            </div>
+                        {% endif %}
                     </div>
-                    <a href="{% url 'document_list' grp.name|slugify %}" class="btn btn-sm btn-outline-primary">
-                        <i class="bi bi-folder2-open me-1"></i>Open Archive
+
+                    <a href="/archive/{{ grp.name|urlencode }}/" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-folder2-open me-1"></i> Open Archive
                     </a>
                 </div>
             {% endfor %}
         </div>
     {% else %}
-        <div class="alert alert-info">No groups created yet.</div>
+        <div class="alert alert-light border text-muted text-center py-4">
+            {% if search_query %}
+                No groups matched "<strong>{{ search_query }}</strong>".
+            {% else %}
+                You haven't created any groups yet. Use the form above to create your first group.
+            {% endif %}
+        </div>
     {% endif %}
+
 </div>
 {% endblock %}

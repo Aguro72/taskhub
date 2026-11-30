@@ -11,6 +11,7 @@ from django import forms
 from django.db.models import Q
 import json
 from cart.cart import Cart
+from django.utils.http import url_has_allowed_host_and_scheme
 
 def search(request):
 	if request.method == "POST":
@@ -116,36 +117,45 @@ def home(request):
 def about(request):
 	return render(request, 'about.html', {})
 
+from django.utils.http import url_has_allowed_host_and_scheme
+
 def login_user(request):
-	if request.method == "POST":
-		username = request.POST['username']
-		password = request.POST['password']
-		user = authenticate(request, username=username, password=password)
-		if user is not None:
-			login(request, user)
+    next_url = request.POST.get('next') or request.GET.get('next', '')
 
-			# do some order stuff...
-			current_user = Profile.objects.get(user__id=request.user.id)
-			# get their saved cart from database...
-			saved_cart = current_user.old_cart
-			# convert database string to python dictionary...
-			if saved_cart:
-				converted_cart = json.loads(saved_cart)
-				# add the loaded cart to dictionary to our session...
-				# get the cart...
-				cart = Cart(request)
-				# loop thru the cart and add the items from the database...
-				for key,value in converted_cart.items():
-					cart.db_add(product=key, quantity=value)
+    if request.method == "POST":
+        username = request.POST['username']
+        password = request.POST['password']
+        user = authenticate(request, username=username, password=password)
+        if user is not None:
+            login(request, user)
 
-			messages.success(request, ("Thank you! You've been logged in..."))
-			return redirect('home')
-		else:
-			messages.success(request, ("Invalid username or pasword! Please try again..."))
-			return redirect('login')
-			
-	else:
-	    return render(request, 'login.html', {})
+            # do some order stuff...
+            current_user = Profile.objects.get(user__id=request.user.id)
+            # get their saved cart from database...
+            saved_cart = current_user.old_cart
+            # convert database string to python dictionary...
+            if saved_cart:
+                converted_cart = json.loads(saved_cart)
+                # add the loaded cart to dictionary to our session...
+                # get the cart...
+                cart = Cart(request)
+                # loop thru the cart and add the items from the database...
+                for key, value in converted_cart.items():
+                    cart.db_add(product=key, quantity=value)
+
+            messages.success(request, ("Thank you! You've been logged in..."))
+            if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+                return redirect(next_url)
+            return redirect('home')
+        else:
+            messages.error(request, ("Invalid username or pasword! Please try again..."))
+            if next_url:
+                return redirect(f"{reverse('login')}?next={next_url}")
+            return redirect('login')
+
+    else:
+        return render(request, 'login.html', {'next': next_url})
+
 
 def logout_user(request):
 	logout(request)

@@ -27,4 +27,5 @@ urlpatterns = [
     path('archive/', include('archive.urls')),
     path("inbox/", include("inbox.urls")),
     path("sms/", include("sms_inbox.urls")),
+    path('logistics/', include('logistics.urls')),
 ]

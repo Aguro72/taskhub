@@ -1,0 +1,337 @@
+{% extends 'base.html' %}
+
+{% block title %}Courier and Logistics Hub{% endblock %}
+
+{% block content %}
+<section class="py-4 bg-light">
+    <div class="container px-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+            <div>
+                <h2 class="fw-bold mb-0"><i class="bi-truck me-2 text-primary"></i>Courier and Logistics Hub</h2>
+                <small class="text-muted">Generate Mail Attachments &amp; Archive Copies </small>
+            </div>
+
+            <a href="{{ archive_url }}" class="btn btn-outline-secondary">
+                <i class="bi bi-folder2-open me-1"></i> Open Document Archive
+            </a>
+
+        </div>
+
+        <div class="card shadow-sm border-0 rounded-3 mb-4">
+            <div class="card-header bg-dark text-white py-3 d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">New Courier Dispatch</span>
+                {% if active_group %}
+                    <span class="badge bg-info text-dark">Group: {{ active_group.name }}</span>
+                {% endif %}
+            </div>
+
+            <div class="card-body p-4">
+<!--                 {% if messages %}
+                    {% for message in messages %}
+                        <div class="alert alert-danger py-2 small">{{ message }}</div>
+                    {% endfor %}
+                {% endif %} -->
+
+                <form method="post" id="logistics-form">
+                    {% csrf_token %}
+
+                    {% if active_group %}
+                        <input type="hidden" name="active_group_id" value="{{ active_group.id }}">
+                    {% endif %}
+
+                    <!-- SENDER DETAILS -->
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Sender Name</label>
+                            <input type="text" name="sender_name" class="form-control bg-light"
+                                   value="{{ default_sender_name }}" readonly required>
+                        </div>
+
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold">Sender Address</label>
+                            <input type="text" name="sender_address" class="form-control bg-light"
+                                   value="{{ default_sender_address }}" title="{{ default_sender_address }}" readonly required>
+                        </div>
+                    </div>
+
+                    <!-- RECIPIENT & POLICY DETAILS -->
+
+
+                    <div class="p-3 mb-3 bg-white rounded border">
+                        <span class="fw-bold small text-uppercase text-primary d-block mb-2">Recipient &amp; Policy Details</span>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="saved_recipient" class="form-label small fw-semibold">
+                                    Reuse Saved Recipient (Auto-fills Address)
+                                </label>
+                                <select id="saved_recipient" name="saved_recipient" class="form-select">
+                                    <option value="">-- Select Recipient --</option>
+                                    {% for r in recipients %}
+                                        <option value="{{ r.id }}">{{ r.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="col-md-3">
+                                <label for="bill_no" class="form-label small fw-semibold">
+                                    Bill No. <span class="text-danger">*</span>
+                                </label>
+                                <input type="text"
+                                       id="bill_no"
+                                       name="bill_no"
+                                       class="form-control"
+                                       placeholder=""
+                                       value="{{ form_data.bill_no|default:'' }}"
+                                       required>
+                            </div>
+
+                            <div class="col-md-3">
+                                <label for="policy_no" class="form-label small fw-semibold">
+                                    Policy No. <span class="text-danger">*</span>
+                                </label>
+                                <input type="text"
+                                       id="policy_no"
+                                       name="policy_no"
+                                       class="form-control"
+                                       placeholder=""
+                                       value="{{ form_data.policy_no|default:'' }}"
+                                       required>
+                            </div>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label for="recipient_name" class="form-label fw-semibold">
+                                    Recipient Name <span class="text-danger">*</span>
+                                </label>
+                                <input type="text"
+                                       id="recipient_name"
+                                       name="recipient_name"
+                                       class="form-control fw-semibold"
+                                       placeholder="Enter recipient full name"
+                                       value="{{ form_data.recipient_name|default:'' }}"
+                                       required>
+                                <div id="format-feedback" class="form-text">
+                                    Prints automatically as: <strong>Name - Non-Zero Bill Digits</strong>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label for="contact_number" class="form-label fw-semibold">
+                                    Contact Number <span class="text-muted small">(Optional)</span>
+                                </label>
+                                <input type="tel"
+                                       id="contact_number"
+                                       name="contact_number"
+                                       class="form-control"
+                                       placeholder="09171234567 or (088) 856-1234"
+                                       pattern="^(\+639|09)\d{9}$|^(\(0\d{1,2}\)\s?|0\d{1,2}-)?\d{3,4}-\d{4}$"
+                                       title="Mobile (09171234567 or +639171234567) or Telephone ((088) 856-1234 or 856-1234) only"
+                                       value="{{ form_data.contact_number|default:'' }}">
+                                <div id="contact-feedback" class="form-text">
+                                    Mobile (<code>09XXXXXXXXX</code> / <code>+639XXXXXXXXX</code>) or Tel (<code>(088) 856-1234</code> / <code>856-1234</code>).
+                                </div>
+                            </div>
+
+
+                            <div class="col-md-4">
+                                <label for="recipient_address" class="form-label fw-semibold">
+                                    Recipient Address <span class="text-danger">*</span>
+                                </label>
+                                <textarea id="recipient_address"
+                                          name="recipient_address"
+                                          rows="2"
+                                          class="form-control"
+                                          placeholder="Enter complete delivery address..."
+                                          required>{{ form_data.recipient_address|default:'' }}</textarea>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- COURIER & SCHEDULE DETAILS -->
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4">
+                            <label for="courier_partner" class="form-label fw-semibold">Courier Partner</label>
+                            <select id="courier_partner" name="courier_partner" class="form-select">
+                                {% for val, label in courier_choices %}
+                                    <option value="{{ val }}" {% if form_data.courier_partner == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="dispatch_datetime" class="form-label fw-semibold">
+                                Date &amp; Time <span class="text-danger">*</span>
+                            </label>
+                            <input type="datetime-local"
+                                   id="dispatch_datetime"
+                                   name="dispatch_datetime"
+                                   class="form-control"
+                                   value="{{ form_data.dispatch_datetime|default:now_local }}"
+                                   required>
+                        </div>
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="bi-printer me-2"></i>Save &amp; Generate Print PDF
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- SEARCHABLE DISPATCH HISTORY LOG -->
+        <div class="card shadow-sm border-0 rounded-3">
+            <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span class="fw-bold"><i class="bi-clock-history me-2 text-primary"></i>Dispatch History Log</span>
+                <form method="get" class="d-flex gap-2" style="max-width: 360px; width: 100%;">
+                    <input type="text" name="q" class="form-control form-control-sm"
+                           placeholder="Search Recipient, Bill #, Policy #, ID..."
+                           value="{{ search_q }}">
+                    <button type="submit" class="btn btn-sm btn-dark">Search</button>
+                    {% if search_q %}
+                        <a href="{% url 'logistics_hub' group_name=group_slug %}" class="btn btn-sm btn-outline-secondary">Reset</a>
+                    {% endif %}
+                </form>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Dispatch ID</th>
+                            <th>Recipient</th>
+                            <th>Bill No.</th>
+                            <th>Policy No.</th>
+                            <!-- <th>Courier / Waybill</th> -->
+                            <th>Date &amp; Time</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in dispatches %}
+                            <tr>
+                                <td class="fw-bold text-primary">{{ d.dispatch_code }}</td>
+                                <td>
+                                    <div class="fw-semibold">{{ d.recipient_name_snapshot }}</div>
+                                    <div class="text-muted text-truncate" style="max-width: 240px;">{{ d.recipient_address_snapshot }}</div>
+                                </td>
+                                <td>{{ d.bill_no }}</td>
+                                <td>{{ d.policy_no }}</td>
+                                <!-- <td>
+                                    <span class="badge bg-secondary">{{ d.courier_partner }}</span>
+                                    {% if d.courier_waybill_no %}
+                                        <div class="text-muted" style="font-size: 11px;">{{ d.courier_waybill_no }}</div>
+                                    {% endif %}
+                                </td> -->
+                                <td>{{ d.dispatch_datetime|date:"M d, Y h:i A" }}</td>
+                                <td class="text-end">
+                                    <a href="{% url 'dispatch_pdf_viewer' d.id %}" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi-printer me-1"></i>Reprint PDF
+                                    </a>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-4">
+                                    No dispatch records found.
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script>
+    document.title = "Courier and Logistics Hub";
+
+    const recipientsMap = {{ recipients_json|safe }};
+    const dropdown = document.getElementById('saved_recipient');
+    const nameInput = document.getElementById('recipient_name');
+    const addressInput = document.getElementById('recipient_address');
+    const billInput = document.getElementById('bill_no');
+    const feedback = document.getElementById('format-feedback');
+    const validPattern = /^[A-Za-z0-9\s.,&'\-]+\s-\s[1-9][0-9]*$/;
+        const contactInput = document.getElementById('contact_number');
+    const contactFeedback = document.getElementById('contact-feedback');
+    const contactRegex = /^(\+639|09)\d{9}$|^(\(0\d{1,2}\)\s?|0\d{1,2}-)?\d{3,4}-\d{4}$/;
+
+    function validateContactLive() {
+        const val = contactInput.value.trim();
+        if (!val) {
+            contactInput.classList.remove('is-valid', 'is-invalid');
+            return;
+        }
+        if (contactRegex.test(val)) {
+            contactInput.classList.remove('is-invalid');
+            contactInput.classList.add('is-valid');
+            contactFeedback.innerHTML = '<span class="text-success fw-semibold">Valid mobile/telephone number.</span>';
+        } else {
+            contactInput.classList.remove('is-valid');
+            contactInput.classList.add('is-invalid');
+            contactFeedback.innerHTML = '<span class="text-danger">Use mobile (09171234567) or landline ((088) 856-1234 / 856-1234) format only.</span>';
+        }
+    }
+
+    contactInput.addEventListener('input', validateContactLive);
+
+    dropdown.addEventListener('change', function () {
+        const selectedId = this.value;
+        if (selectedId && recipientsMap[selectedId]) {
+            nameInput.value = recipientsMap[selectedId].name;
+            contactInput.value = recipientsMap[selectedId].contact_number || '';
+            addressInput.value = recipientsMap[selectedId].address;
+        } else {
+            nameInput.value = '';
+            contactInput.value = '';
+            addressInput.value = '';
+        }
+        updatePrintPreview();
+        validateContactLive();
+    });
+
+
+    function toTitleCase(str) {
+        return str.replace(/\w\S*/g, (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase());
+    }
+
+    function updatePrintPreview() {
+        const cleanName = toTitleCase(nameInput.value.split(' - ')[0].trim());
+        const nonZeroBill = billInput.value.replace(/\D/g, '').replace(/^0+/, '');
+
+        if (cleanName && nonZeroBill) {
+            feedback.innerHTML = `Prints as: <strong class="text-primary">${cleanName} - ${nonZeroBill}</strong>`;
+        } else if (cleanName) {
+            feedback.innerHTML = `Prints as: <strong>${cleanName}</strong> (enter Bill No. to append digits)`;
+        } else {
+            feedback.innerHTML = `Prints automatically as: <strong>Name - Non-Zero Bill Digits</strong>`;
+        }
+    }
+
+    dropdown.addEventListener('change', function () {
+        const selectedId = this.value;
+        if (selectedId && recipientsMap[selectedId]) {
+            nameInput.value = recipientsMap[selectedId].name;
+            addressInput.value = recipientsMap[selectedId].address;
+        } else {
+            nameInput.value = '';
+            addressInput.value = '';
+        }
+        updatePrintPreview();
+    });
+
+    nameInput.addEventListener('blur', () => {
+        nameInput.value = toTitleCase(nameInput.value.split(' - ')[0].trim());
+        updatePrintPreview();
+    });
+    nameInput.addEventListener('input', updatePrintPreview);
+    billInput.addEventListener('input', updatePrintPreview);
+
+</script>
+{% endblock %}

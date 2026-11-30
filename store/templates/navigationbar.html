@@ -2,9 +2,10 @@
 <nav class="navbar navbar-expand-lg navbar-light bg-light shadow">
     <div class="container px-4 px-lg-5">
 
-        <a class="navbar-brand" href="">TaskHub</a>
+        <a class="navbar-brand" href="{% url 'home' %}">TaskHub</a>
 
-        {% if '/archive/' not in request.path %}
+        {% if '/archive/' not in request.path and '/logistics/' not in request.path and '/login/' not in request.path and '/register/' not in request.path and '/signup/' not in request.path %}
+
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
@@ -35,10 +36,10 @@
                     {% if user.is_authenticated %}
                         <!-- Profile Dropdown-->
                         <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle" id="navbarDropdown" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <a class="nav-link dropdown-toggle" id="profileDropdown" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                 Profile
                             </a>
-                            <ul class="dropdown-menu" aria-labelledby="navbarDropdown">
+                            <ul class="dropdown-menu" aria-labelledby="profileDropdown">
                                 <li><hr class="dropdown-divider" /></li>
                                 <li>
                                     <a class="dropdown-item" href="{% url 'profile' %}">
@@ -55,10 +56,10 @@
 
                         {% if user.is_superuser %}
                             <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle" id="navbarDropdown" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <a class="nav-link dropdown-toggle" id="dashboardDropdown" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                     Dashboard
                                 </a>
-                                <ul class="dropdown-menu" aria-labelledby="navbarDropdown">
+                                <ul class="dropdown-menu" aria-labelledby="dashboardDropdown">
                                     <li><hr class="dropdown-divider" /></li>
                                     <li>
                                         <a class="dropdown-item" href="{% url 'shipped_dash' %}">
@@ -83,10 +84,10 @@
 
                     <!-- Categories Dropdown-->
                     <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" id="navbarDropdown" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <a class="nav-link dropdown-toggle" id="categoriesDropdown" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                             Categories
                         </a>
-                        <ul class="dropdown-menu" aria-labelledby="navbarDropdown">
+                        <ul class="dropdown-menu" aria-labelledby="categoriesDropdown">
                             <li>
                                 <a class="dropdown-item" href="{% url 'category_summary' %}">
                                     All
@@ -101,17 +102,35 @@
                                 </li>
                             {% endfor %}
                         </ul>
-                    </li>                        
+                    </li>
+
+                    <!-- Services Dropdown -->
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="servicesDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            Services
+                        </a>
+                        <ul class="dropdown-menu" aria-labelledby="servicesDropdown">
+                            {% if user.is_superuser %}
+                                <li>
+                                    <a class="dropdown-item" href="/archive/">Archive</a>
+                                </li>
+                            {% endif %}
+                            <li>
+                                <a class="dropdown-item" href="/logistics/">Courier & Logistics</a>
+                            </li>
+                        </ul>
+                    </li>
                 </ul>
 
                 <!-- CART-->
-                <a class="btn btn-outline-dark" type="submit" href="{% url 'cart_summary' %}">
-                    <i class="bi-cart-fill me-1">Cart</i>
+                <a class="btn btn-outline-dark" href="{% url 'cart_summary' %}">
+                    <i class="bi-cart-fill me-1"></i>Cart
                     <span class="badge bg-dark text-white ms-1 rounded-pill" id="cart_quantity">
                         {{ cart|length }}
                     </span>
                 </a>
             </div>
         {% endif %}
+
     </div>
 </nav>

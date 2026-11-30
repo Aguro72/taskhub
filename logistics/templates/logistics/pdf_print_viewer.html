@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+
+{% block title %}Courier and Logistics Hub - Print {{ dispatch.dispatch_code }}{% endblock %}
+
+{% block content %}
+<style>
+    @media print {
+        body * { visibility: hidden; }
+        #print-area, #print-area * { visibility: visible; }
+        #print-area {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+        }
+        .pdf-page-canvas {
+            page-break-after: always;
+            width: 100% !important;
+            height: auto !important;
+            box-shadow: none !important;
+            margin: 0 !important;
+        }
+        .no-print { display: none !important; }
+    }
+</style>
+
+<section class="py-4 bg-light">
+    <div class="container px-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2 no-print">
+            <div>
+                <h4 class="fw-bold mb-0">Courier and Logistics Hub &mdash; <span class="text-primary">{{ dispatch.dispatch_code }}</span></h4>
+                <small class="text-muted">Page 1: 1/4 A4 Mail Attachment &bull; Page 2: Archive Copy + Waybill Sticker</small>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ back_to_hub_url }}" class="btn btn-outline-secondary">
+                    <i class="bi-arrow-left me-1"></i>Back to Hub
+                </a>
+                <button type="button" onclick="window.print()" class="btn btn-primary">
+                    <i class="bi-printer me-1"></i>Print PDF
+                </button>
+            </div>
+        </div>
+
+        <div id="print-area" class="d-flex flex-column align-items-center gap-4"></div>
+    </div>
+</section>
+
+<script src="https://unpkg.com"></script>
+<script>
+    document.title = "Courier and Logistics Hub";
+    const pdfUrl = "{% url 'dispatch_pdf_file' dispatch.id %}";
+    const container = document.getElementById("print-area");
+
+    if (typeof pdfjsLib === "undefined") {
+        container.innerHTML = `<iframe src="${pdfUrl}" style="width: 100%; max-width: 850px; height: 950px; border: 1px solid #ccc;"></iframe>`;
+    } else {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = "https://unpkg.com";
+
+        pdfjsLib.getDocument({ url: pdfUrl, withCredentials: true }).promise
+            .then(async (pdf) => {
+                for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                    const page = await pdf.getPage(pageNum);
+                    const scale = 2.0;
+                    const viewport = page.getViewport({ scale });
+
+                    const canvas = document.createElement("canvas");
+                    canvas.className = "pdf-page-canvas bg-white shadow-sm border";
+                    canvas.style.maxWidth = "794px";
+                    canvas.style.width = "100%";
+                    canvas.height = viewport.height;
+                    canvas.width = viewport.width;
+
+                    container.appendChild(canvas);
+                    await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+                }
+            })
+            .catch((err) => {
+                container.innerHTML = `<iframe src="${pdfUrl}" style="width: 100%; max-width: 850px; height: 950px; border: 1px solid #ccc;"></iframe>`;
+            });
+    }
+</script>
+
+
+{% endblock %}

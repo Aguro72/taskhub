@@ -30,7 +30,7 @@ SECRET_KEY = os.environ.get('SECRET_KEY')
 # Reads 'True' from your local .env, and 'False' in production
 DEBUG = os.environ.get('DEBUG', 'False') == 'True'
 
-ALLOWED_HOSTS = ['taskhub.pythonanywhere.com', '127.0.0.1', '10.34.13.145']
+ALLOWED_HOSTS = ['taskhub.pythonanywhere.com', '127.0.0.1', '10.44.117.145']
 
 CSRF_TRUSTED_ORIGINS = [
     'http://taskhub.pythonanywhere.com',

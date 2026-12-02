@@ -11,7 +11,8 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.text import slugify
 from django.views.decorators.clickjacking import xframe_options_sameorigin
-
+from archive.models import UserProductAccess
+from django.urls import reverse
 from .models import (
     CourierDispatch,
     DEFAULT_SENDER_ADDRESS,
@@ -94,6 +95,16 @@ def logistics_hub(request, group_name):
     if not (request.user.is_superuser or request.user.groups.filter(id=group.id).exists()):
         raise PermissionDenied("You do not have permission to access this group's logistics hub.")
 
+    # Check if user has an active Courier + Archive pass
+    now = timezone.now()
+    access = UserProductAccess.objects.filter(
+        user=request.user,
+        service_slug="courier-archive",
+    ).first()
+    has_access = request.user.is_superuser or bool(
+        access and (access.expires_at is None or access.expires_at > now)
+    )
+
     # Auto-fill Sender Name & Address strictly from THIS group's GroupProfile
     profile = getattr(group, "profile", None)
     default_sender_name = (profile.company_name.strip() if profile and profile.company_name else "") or DEFAULT_SENDER_NAME
@@ -128,6 +139,11 @@ def logistics_hub(request, group_name):
     })
 
     if request.method == "POST":
+        if not has_access:
+            plans_url = reverse("service_plans", kwargs={"service_slug": "courier-archive"})
+            return redirect(f"{plans_url}?next={request.path}")
+
+
         sender_name = request.POST.get("sender_name", default_sender_name).strip() or default_sender_name
         sender_address = request.POST.get("sender_address", default_sender_address).strip() or default_sender_address
 
@@ -165,6 +181,7 @@ def logistics_hub(request, group_name):
                     "search_q": search_q,
                     "form_data": request.POST,
                     "now_local": timezone.localtime().strftime("%Y-%m-%dT%H:%M"),
+                    "has_access": has_access,
                 })
 
         if selected_recipient_id and selected_recipient_id.isdigit():
@@ -216,8 +233,8 @@ def logistics_hub(request, group_name):
         "archive_url": archive_url,
         "search_q": search_q,
         "now_local": timezone.localtime().strftime("%Y-%m-%dT%H:%M"),
+        "has_access": has_access,
     })
-
 
 @login_required
 def dispatch_pdf_viewer(request, dispatch_id):

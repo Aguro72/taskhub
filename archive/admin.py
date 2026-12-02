@@ -1,20 +1,29 @@
+from django import forms
 from django.contrib import admin
-from pypdf import PdfReader
 from django.utils import timezone
-from .models import MonthlyDocument, DocumentPage, Product, UserProductAccess, QRPaymentClaim
+from pypdf import PdfReader
+from django.utils.safestring import mark_safe
+from .models import (
+    MonthlyDocument,
+    DocumentPage,
+    Product,
+    UserProductAccess,
+    QRPaymentClaim,
+    GroupProfile,
+)
 
-from django.contrib import admin
-from .models import GroupProfile
 
 @admin.register(GroupProfile)
 class GroupProfileAdmin(admin.ModelAdmin):
     list_display = ('group', 'company_name', 'address', 'created_by', 'created_at')
     search_fields = ('group__name', 'company_name', 'address', 'created_by__username')
 
+
 class DocumentPageInline(admin.TabularInline):
     model = DocumentPage
     extra = 0
     fields = ('page_number', 'keywords')
+
 
 @admin.register(MonthlyDocument)
 class MonthlyDocumentAdmin(admin.ModelAdmin):
@@ -43,6 +52,7 @@ class MonthlyDocumentAdmin(admin.ModelAdmin):
                 ]
                 DocumentPage.objects.bulk_create(pages_to_create)
 
+
 @admin.action(description="Manually verify & unlock selected QR claims")
 def approve_qr_claims(modeladmin, request, queryset):
     for claim in queryset.filter(status='PENDING'):
@@ -52,9 +62,13 @@ def approve_qr_claims(modeladmin, request, queryset):
 
         access, _ = UserProductAccess.objects.get_or_create(
             user=claim.user,
-            product=claim.product,
+            service_slug=claim.product.service_slug,
         )
-        access.grant_access(payment_reference=claim.reference_number)
+        access.grant_access(
+            paid_product=claim.product,
+            payment_reference=claim.reference_number,
+        )
+
 
 @admin.register(QRPaymentClaim)
 class QRPaymentClaimAdmin(admin.ModelAdmin):
@@ -69,24 +83,76 @@ class QRPaymentClaimAdmin(admin.ModelAdmin):
 # UNIVERSAL SUBSCRIPTION & ACCESS DASHBOARD
 # ==========================================
 
+class DatalistTextInput(forms.TextInput):
+    def __init__(self, datalist_options=(), *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.datalist_options = datalist_options
+
+    def render(self, name, value, attrs=None, renderer=None):
+        list_id = f"id_{name}_datalist"
+        attrs = attrs or {}
+        attrs['list'] = list_id
+        text_html = super().render(name, value, attrs, renderer)
+        options_html = "".join(f'<option value="{opt}">' for opt in self.datalist_options)
+        return mark_safe(f'{text_html}<datalist id="{list_id}">{options_html}</datalist>')
+
+class ProductAdminForm(forms.ModelForm):
+    class Meta:
+        model = Product
+        fields = '__all__'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        existing_names = (
+            Product.objects.values_list('name', flat=True)
+            .distinct()
+            .order_by('name')
+        )
+        self.fields['name'].widget = DatalistTextInput(datalist_options=existing_names)
+
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ('name', 'slug', 'billing_type', 'price', 'duration_days', 'trial_days', 'has_qr')
-    list_filter = ('billing_type',)
-    search_fields = ('name', 'slug')
-    prepopulated_fields = {'slug': ('name',)}
+    form = ProductAdminForm
+    list_display = ('name', 'service_slug', 'plan_name', 'billing_type', 'duration_days', 'trial_days', 'price', 'has_qr')
+    list_filter = ('service_slug', 'billing_type')
+    search_fields = ('name', 'service_slug', 'plan_name')
+    prepopulated_fields = {'service_slug': ('name',)}
 
     @admin.display(boolean=True, description="QR Uploaded")
     def has_qr(self, obj):
         return bool(obj.qr_code)
 
+
 @admin.register(UserProductAccess)
 class UserProductAccessAdmin(admin.ModelAdmin):
-    list_display = ('user', 'product', 'is_paid', 'trial_used', 'has_active_access', 'expires_at', 'updated_at')
-    list_filter = ('product', 'is_paid', 'trial_used')
+    list_display = (
+        'user',
+        'service_slug',
+        'product',
+        'is_paid',
+        'trial_used',
+        'has_active_access',
+        'expires_at',
+        'updated_at',
+    )
+    list_filter = ('service_slug', 'is_paid', 'trial_used')
     search_fields = ('user__username', 'user__email', 'payment_reference')
-    readonly_fields = ('user', 'product', 'is_paid', 'has_active_access', 'payment_reference', 'updated_at')
+    readonly_fields = (
+        'user',
+        'service_slug',
+        'product',
+        'is_paid',
+        'trial_used',
+        'has_active_access',
+        'expires_at',
+        'payment_reference',
+        'created_at',
+        'updated_at',
+    )
 
+    @admin.display(boolean=True, description="Has Active Access")
     def has_active_access(self, obj):
         return obj.has_active_access
-    has_active_access.boolean = True
+
+    def has_add_permission(self, request):
+        return False

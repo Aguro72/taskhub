@@ -5,6 +5,7 @@ from django.contrib.auth.models import Group, User
 from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils import timezone
+from django.core.exceptions import ValidationError
 
 class GroupProfile(models.Model):
     group = models.OneToOneField(
@@ -110,6 +111,9 @@ class DocumentPage(models.Model):
 # UNIVERSAL SUBSCRIPTION & ACCESS BLUEPRINT
 # ==========================================
 
+from django.core.exceptions import ValidationError
+
+
 class Product(models.Model):
     BILLING_CHOICES = [
         ('free', 'Free'),
@@ -118,23 +122,30 @@ class Product(models.Model):
         ('monthly', 'Monthly Subscription'),
     ]
 
-    name = models.CharField(max_length=150)
-    slug = models.SlugField(unique=True)
+    name = models.CharField(
+        max_length=150,
+        help_text="Service title (e.g., 'Courier + Archive' or 'Courier Logistics').",
+    )
+    service_slug = models.SlugField(
+        help_text="Auto-copied from Name, or pick an existing service slug from the dropdown.",
+    )
+    plan_name = models.CharField(
+        max_length=150,
+        help_text="Custom plan title shown on the card (e.g., '1-Day Free Trial', '7-Day Pass', 'Monthly').",
+    )
     billing_type = models.CharField(
         max_length=20,
         choices=BILLING_CHOICES,
-        default='free',
     )
     duration_days = models.PositiveIntegerField(
         default=30,
-        help_text="Used for 'timed_pass' (e.g., 7) or 'monthly' (e.g., 30). Ignored for free/permanent.",
+        help_text="Number of days access lasts (e.g., 1 for trial, 7 for weekly, 30 for monthly).",
     )
     trial_days = models.PositiveIntegerField(
         default=0,
-        help_text="Set > 0 to grant an automatic free trial on the user's first visit.",
+        help_text="Set equal to Duration days for a free trial; keep 0 for paid plans.",
     )
     price = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
-
     qr_code = models.ImageField(
         upload_to='archive/qr_codes/',
         blank=True,
@@ -142,8 +153,30 @@ class Product(models.Model):
         help_text="Upload your GCash or Maya QR code image (stored on Cloudflare R2).",
     )
 
+    class Meta:
+        ordering = ['service_slug', 'price', 'duration_days']
+
+    def clean(self):
+        if self.billing_type == 'free':
+            self.duration_days = 0
+            self.trial_days = 0
+            self.price = 0.00
+        elif self.billing_type == 'permanent':
+            self.duration_days = 0
+            if self.trial_days > 0:
+                raise ValidationError({'trial_days': "Permanent plans must have Trial days set to 0."})
+            if self.price <= 0:
+                raise ValidationError({'price': "Permanent plans must have a price greater than ₱0.00."})
+        elif self.billing_type in ('timed_pass', 'monthly'):
+            if self.duration_days <= 0:
+                raise ValidationError({'duration_days': "Duration days must be greater than 0."})
+            if self.trial_days > 0 and self.trial_days != self.duration_days:
+                raise ValidationError({'trial_days': "For a trial plan, Trial days must equal Duration days."})
+            if self.trial_days == 0 and self.price <= 0:
+                raise ValidationError({'price': "Paid plans must have a price greater than ₱0.00."})
+
     def __str__(self):
-        return f"{self.name} ({self.get_billing_type_display()})"
+        return f"{self.name} — {self.plan_name} (₱{self.price})"
 
 
 class UserProductAccess(models.Model):
@@ -152,9 +185,14 @@ class UserProductAccess(models.Model):
         on_delete=models.CASCADE,
         related_name='product_access',
     )
+    service_slug = models.SlugField(
+        help_text="Matches Product.service_slug so the user stays on ONE row per service.",
+    )
     product = models.ForeignKey(
         Product,
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name='user_access',
     )
     is_paid = models.BooleanField(default=False)
@@ -165,55 +203,57 @@ class UserProductAccess(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        unique_together = ('user', 'product')
+        unique_together = ('user', 'service_slug')
         verbose_name_plural = "User Product Accesses"
 
     @property
     def has_active_access(self):
         now = timezone.now()
-
-        if self.product.billing_type == 'free':
+        if self.product and self.product.billing_type == 'free':
             return True
-
-        if self.product.billing_type == 'permanent' and self.is_paid:
+        if self.product and self.product.billing_type == 'permanent' and self.is_paid:
             return True
-
         if self.expires_at and self.expires_at > now:
             return True
-
         return False
 
-    def start_trial(self):
-        """Activates a one-time free trial if the product offers one."""
-        if not self.trial_used and self.product.trial_days > 0:
+    def start_trial(self, trial_product=None):
+        days = (trial_product.trial_days or trial_product.duration_days) if trial_product else 1
+        if not self.trial_used and days > 0:
+            if trial_product:
+                self.product = trial_product
             self.trial_used = True
-            self.expires_at = timezone.now() + timedelta(days=self.product.trial_days)
+            self.is_paid = False
+            self.expires_at = timezone.now() + timedelta(days=days)
             self.save()
             return True
         return False
 
-    def grant_access(self, payment_reference=None):
-        """Called by the payment webhook upon successful payment."""
+    def grant_access(self, paid_product=None, payment_reference=None):
         now = timezone.now()
+        was_unpaid_trial = not self.is_paid
+
+        if paid_product:
+            self.product = paid_product
         self.is_paid = True
+
         if payment_reference:
             self.payment_reference = payment_reference
 
-        if self.product.billing_type == 'permanent':
+        if self.product and self.product.billing_type == 'permanent':
             self.expires_at = None
-        elif self.product.billing_type in ('timed_pass', 'monthly'):
-            base_time = self.expires_at if (self.expires_at and self.expires_at > now) else now
-            days = 30 if self.product.billing_type == 'monthly' else self.product.duration_days
+        else:
+            base_time = now if (was_unpaid_trial or not self.expires_at or self.expires_at <= now) else self.expires_at
+            days = 30 if (self.product and self.product.billing_type == 'monthly') else (
+                self.product.duration_days if self.product else 30
+            )
             self.expires_at = base_time + timedelta(days=days)
 
         self.save()
 
     def __str__(self):
         status = "Active" if self.has_active_access else "Expired/Locked"
-        return f"{self.user.username} -> {self.product.slug} [{status}]"
-
-
-
+        return f"{self.user.username} -> {self.service_slug} [{status}]"
 
 
 class QRPaymentClaim(models.Model):

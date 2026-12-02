@@ -23,7 +23,7 @@ def auto_unlock_qr_payment(sender, instance, created, **kwargs):
     if not created:
         return
 
-    allowed_senders = ['gcash', 'maya', 'paymaya', '+639677303627']
+    allowed_senders = ['gcash', 'maya', 'paymaya', '9677303627']
     if not any(s in instance.sender.lower() for s in allowed_senders):
         return
 
@@ -52,6 +52,7 @@ def auto_unlock_qr_payment(sender, instance, created, **kwargs):
 
     access, _ = UserProductAccess.objects.get_or_create(
         user=claim.user,
-        product=claim.product,
+        service_slug=claim.product.service_slug,
+        defaults={'product': claim.product},
     )
-    access.grant_access(payment_reference=ref_num)
+    access.grant_access(paid_product=claim.product, payment_reference=ref_num)

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-5">
+  <div class="text-center mb-5">
+    <h2 class="fw-bold">{{ service_title }} — Choose Your Plan</h2>
+    <p class="text-muted">Select a pass or subscription to unlock instant access.</p>
+  </div>
+
+  <div class="row g-4 justify-content-center">
+    {% for plan in plans %}
+      {# Hide Free Trial card if the user has already used their one-time trial #}
+      {% if plan.price > 0 or not access.trial_used %}
+        <div class="col-md-4">
+          <div class="card h-100 shadow-sm {% if plan.billing_type == 'monthly' %}border-primary{% endif %}">
+            <div class="card-header text-center fw-bold py-3">
+              {{ plan.plan_name }}
+            </div>
+            <div class="card-body text-center d-flex flex-column p-4">
+              <h2 class="display-6 fw-bold my-3">
+                {% if plan.price == 0 %}Free{% else %}₱{{ plan.price }}{% endif %}
+              </h2>
+              <p class="text-muted mb-4">
+                {% if plan.billing_type == 'permanent' %}
+                  One-time payment • Lifetime access
+                {% elif plan.duration_days == 365 %}
+                  1 year full access
+                {% else %}
+                  {{ plan.duration_days }} day{{ plan.duration_days|pluralize }} full access
+                {% endif %}
+
+              </p>
+<a href="{% url 'archive_checkout' plan.id %}"
+   class="btn {% if plan.billing_type == 'monthly' %}btn-primary{% else %}btn-outline-dark{% endif %} mt-auto w-100">
+  {% if plan.price == 0 %}Start Free Trial{% else %}Select Plan{% endif %}
+</a>
+
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

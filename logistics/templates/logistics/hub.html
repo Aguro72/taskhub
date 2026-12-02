@@ -175,9 +175,17 @@
                     </div>
 
                     <div class="d-grid">
-                        <button type="submit" class="btn btn-primary btn-lg">
-                            <i class="bi-printer me-2"></i>Save &amp; Generate Print PDF
-                        </button>
+<button type="submit"
+        class="btn {% if has_access %}btn-primary{% else %}btn-warning text-dark fw-semibold{% endif %} w-100"
+        {% if not has_access %}formnovalidate{% endif %}>
+  {% if has_access %}
+    <i class="bi bi-printer me-1"></i> Save & Generate Print PDF
+  {% else %}
+    <i class="bi bi-lock-fill me-1"></i> Unlock Pass to Save & Generate Print PDF
+  {% endif %}
+</button>
+
+
                     </div>
                 </form>
             </div>

@@ -9,15 +9,16 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.csrf import csrf_exempt
 from pypdf import PdfReader
-
+from django.utils.http import url_has_allowed_host_and_scheme
 from .decorators import require_product
 from .forms import MonthlyDocumentUploadForm
 from .gateways import create_checkout_session, verify_and_parse_webhook
 from .models import DocumentPage, MonthlyDocument, Product, UserProductAccess, GroupProfile
 from django.conf import settings
-
+from datetime import timedelta
 from django.utils import timezone
 from sms_inbox.models import ReceivedSMS
+from sms_inbox.signals import extract_reference_number, extract_amount
 from .models import DocumentPage, MonthlyDocument, Product, UserProductAccess, QRPaymentClaim
 import re
 
@@ -56,9 +57,13 @@ def document_list(request, group_name):
     if not (request.user.is_superuser or is_member or is_uploader):
         raise PermissionDenied
 
-    # Check subscription / free trial access for this user
-    product = Product.objects.filter(slug="document-archive").first()
-    access = UserProductAccess.objects.filter(user=request.user, product=product).first() if product else None
+    # Check subscription / free trial access for this user across all plans for 'document-archive'
+    plans = Product.objects.filter(service_slug="courier-archive")
+    product = plans.first()
+    access = UserProductAccess.objects.filter(
+        user=request.user,
+        service_slug="courier-archive",
+    ).first()
     has_archive_access = request.user.is_superuser or bool(access and access.has_active_access)
 
     # Fetch all members belonging to this group
@@ -106,11 +111,14 @@ def document_list(request, group_name):
         'month_choices': MonthlyDocument.MONTH_CHOICES,
         'has_archive_access': has_archive_access,
         'product': product,
+        'plans': plans,
+        'access': access,
     }
     return render(request, 'document_list.html', context)
 
 
-@require_product("document-archive")
+
+@require_product("courier-archive")
 def open_document_pdf(request, doc_id):
     doc = get_object_or_404(MonthlyDocument, id=doc_id)
 
@@ -247,16 +255,59 @@ def manage_members(request):
 # UNIVERSAL CASHIER (CHECKOUT & WEBHOOKS)
 # ==========================================
 
+from django.utils.http import url_has_allowed_host_and_scheme
+
+
 @login_required
-def archive_checkout(request, product_slug):
-    product = get_object_or_404(Product, slug=product_slug)
+def service_plans(request, service_slug):
+    """Displays all available pricing cards for a given service (e.g., 1-Day Trial, 7-Day Pass, Monthly)."""
+    next_param = request.GET.get("next", "")
+    if next_param and url_has_allowed_host_and_scheme(next_param, allowed_hosts={request.get_host()}):
+        request.session["post_checkout_next"] = next_param
+
+    plans = Product.objects.filter(service_slug=service_slug)
+    access = UserProductAccess.objects.filter(
+        user=request.user,
+        service_slug=service_slug,
+    ).first()
+
+    # Hide the free/trial plan once the user already has a trial/access record for this service
+    if access and access.trial_used:
+        plans = plans.exclude(price=0)
+
+    service_title = plans.first().name if plans.exists() else service_slug.replace('-', ' ').title()
+
+    return render(request, "archive/service_plans.html", {
+        "service_slug": service_slug,
+        "service_title": service_title,
+        "plans": plans,
+        "access": access,
+    })
+
+@login_required
+def archive_checkout(request, product_id):
+    product = get_object_or_404(Product, id=product_id)
+
+    # Instant 1-Click Free Trial Activation (bypasses payment gateways when price == 0 or trial_days > 0)
+    if product.price == 0 or product.trial_days > 0:
+        access, _ = UserProductAccess.objects.get_or_create(
+            user=request.user,
+            service_slug=product.service_slug,
+        )
+        if access.start_trial(trial_product=product):
+            messages.success(request, f"Your {product.plan_name} for {product.name} is now active!")
+            return redirect("archive_checkout_success", product_id=product.id)
+        else:
+            messages.warning(request, "You have already used your free trial for this service.")
+            return redirect("service_plans", service_slug=product.service_slug)
+
     default_provider = getattr(settings, "DEFAULT_PAYMENT_GATEWAY", "qr_sms")
     active_gateways = getattr(settings, "ACTIVE_PAYMENT_GATEWAYS", ["qr_sms"])
 
     if request.method == "POST":
         provider = request.POST.get("provider", default_provider)
-        success_url = request.build_absolute_uri(reverse("archive_checkout_success", args=[product.slug]))
-        cancel_url = request.build_absolute_uri(reverse("archive_checkout", args=[product.slug]))
+        success_url = request.build_absolute_uri(reverse("archive_checkout_success", args=[product.id]))
+        cancel_url = request.build_absolute_uri(reverse("archive_checkout", args=[product.id]))
         checkout_url = create_checkout_session(provider, request.user, product, success_url, cancel_url)
         return redirect(checkout_url)
 
@@ -268,36 +319,34 @@ def archive_checkout(request, product_slug):
 
 
 @login_required
-def archive_checkout_success(request, product_slug):
-    product = get_object_or_404(Product, slug=product_slug)
-    access = UserProductAccess.objects.filter(user=request.user, product=product).first()
+def archive_checkout_success(request, product_id):
+    product = get_object_or_404(Product, id=product_id)
+    access = UserProductAccess.objects.filter(
+        user=request.user,
+        service_slug=product.service_slug,
+    ).first()
 
-    # 1. Resolve the destination URL:
-    #    - Uses product.landing_url if set on a new standalone service in Admin
-    #    - Otherwise resolves the user's dynamic group document list (/archive/<group_slug>/)
-    if getattr(product, "landing_url", None):
-        default_url = product.landing_url
+    # 1. Return to the exact page that sent them to service_plans (Archive OR Logistics)
+    saved_next = request.session.pop("post_checkout_next", None)
+    request.session.pop("post_checkout_url", None)
+
+    if saved_next:
+        next_url = saved_next
+    elif getattr(product, "landing_url", None):
+        next_url = product.landing_url
     else:
         default_url = "/"
         user_group = request.user.groups.first()
         if user_group:
             from django.utils.text import slugify
             default_url = reverse("document_list", args=[slugify(user_group.name)])
-
-    # 2. MANUAL SWITCH FOR "CONTINUE TO SERVICE" BUTTON:
-    # Option A (ACTIVE): Always land on the document list (/archive/<group_slug>/)
-    request.session.pop("post_checkout_url", None)
-    next_url = default_url
-
-    # Option B (COMMENTED OUT): Return to the specific PDF view page they clicked
-    # next_url = request.session.pop("post_checkout_url", default_url)
+        next_url = default_url
 
     return render(request, "archive/checkout_success.html", {
         "product": product,
         "access": access,
         "next_url": next_url,
     })
-
 
 @csrf_exempt
 def archive_webhook(request, provider):
@@ -311,19 +360,22 @@ def archive_webhook(request, provider):
     except Exception:
         return HttpResponse(status=400)
 
-    if result.get("paid") and result.get("user_id") and result.get("product_slug"):
+    if result.get("paid") and result.get("user_id") and result.get("product_id"):
         user = get_object_or_404(User, id=result["user_id"])
-        product = get_object_or_404(Product, slug=result["product_slug"])
-        access, _ = UserProductAccess.objects.get_or_create(user=user, product=product)
-        access.grant_access(payment_reference=result.get("reference"))
+        product = get_object_or_404(Product, id=result["product_id"])
+        access, _ = UserProductAccess.objects.get_or_create(
+            user=user,
+            service_slug=product.service_slug,
+        )
+        access.grant_access(paid_product=product, payment_reference=result.get("reference"))
 
     return JsonResponse({"status": "ok"})
 
-@login_required
-def archive_qr_checkout(request, product_slug):
-    product = get_object_or_404(Product, slug=product_slug)
 
-    # Check if user already has an active/pending claim for this product
+@login_required
+def archive_qr_checkout(request, product_id):
+    product = get_object_or_404(Product, id=product_id)
+
     claim = QRPaymentClaim.objects.filter(
         user=request.user, product=product, status='PENDING'
     ).first()
@@ -333,16 +385,14 @@ def archive_qr_checkout(request, product_slug):
 
         if not ref_num:
             messages.error(request, "Please enter your GCash or Maya Reference Number.")
-            return redirect("archive_qr_checkout", product_slug=product.slug)
+            return redirect("archive_qr_checkout", product_id=product.id)
 
-        # Prevent reusing a Reference Number already verified or claimed by someone else
         existing_ref = QRPaymentClaim.objects.filter(reference_number__iexact=ref_num).first()
         if existing_ref:
             if existing_ref.status == 'VERIFIED' or existing_ref.user != request.user:
                 messages.error(request, "This Reference Number has already been used.")
-                return redirect("archive_qr_checkout", product_slug=product.slug)
+                return redirect("archive_qr_checkout", product_id=product.id)
 
-        # Create or update the user's pending claim with the entered Ref #
         if claim:
             claim.reference_number = ref_num
             claim.save()
@@ -359,7 +409,7 @@ def archive_qr_checkout(request, product_slug):
             message_text__icontains=ref_num,
             qr_claim__isnull=True,
         ).filter(
-            Q(sender__icontains="GCash") | Q(sender__icontains="Maya") | Q(sender__icontains="PayMaya")
+            Q(sender__icontains="GCash") | Q(sender__icontains="Maya") | Q(sender__icontains="PayMaya") | Q(sender__icontains="9677303627")
         ).first()
 
         if matching_sms:
@@ -370,9 +420,12 @@ def archive_qr_checkout(request, product_slug):
                 claim.verified_at = timezone.now()
                 claim.save()
 
-                access, _ = UserProductAccess.objects.get_or_create(user=request.user, product=product)
-                access.grant_access(payment_reference=ref_num)
-                return redirect("archive_checkout_success", product_slug=product.slug)
+                access, _ = UserProductAccess.objects.get_or_create(
+                    user=request.user,
+                    service_slug=product.service_slug,
+                )
+                access.grant_access(paid_product=product, payment_reference=ref_num)
+                return redirect("archive_checkout_success", product_id=product.id)
             else:
                 messages.error(
                     request,
@@ -389,8 +442,11 @@ def archive_qr_checkout(request, product_slug):
 
 
 @login_required
-def archive_qr_status(request, product_slug):
-    product = get_object_or_404(Product, slug=product_slug)
-    access = UserProductAccess.objects.filter(user=request.user, product=product).first()
+def archive_qr_status(request, product_id):
+    product = get_object_or_404(Product, id=product_id)
+    access = UserProductAccess.objects.filter(
+        user=request.user,
+        service_slug=product.service_slug,
+    ).first()
     is_unlocked = bool(access and access.has_active_access)
     return JsonResponse({"is_unlocked": is_unlocked})

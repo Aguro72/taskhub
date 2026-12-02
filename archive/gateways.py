@@ -14,8 +14,10 @@ def create_checkout_session(provider, user, product, success_url, cancel_url):
     """
     metadata = {
         "user_id": str(user.id),
-        "product_slug": product.slug,
+        "product_id": str(product.id),
     }
+
+    display_title = f"{product.name} — {product.plan_name}"
 
     if provider == "paymongo":
         secret_key = os.environ.get("PAYMONGO_SECRET_KEY", "")
@@ -32,7 +34,7 @@ def create_checkout_session(provider, user, product, success_url, cancel_url):
                         {
                             "currency": "PHP",
                             "amount": int(product.price * 100),  # Centavos
-                            "name": product.name,
+                            "name": display_title,
                             "quantity": 1,
                         }
                     ],
@@ -57,15 +59,14 @@ def create_checkout_session(provider, user, product, success_url, cancel_url):
         return resp.json()["data"]["attributes"]["checkout_url"]
 
     elif provider == "xendit":
-        # Ready when you add XENDIT_SECRET_KEY to .env
         secret_key = os.environ.get("XENDIT_SECRET_KEY", "")
         auth_header = base64.b64encode(f"{secret_key}:".encode()).decode()
 
         payload = {
-            "external_id": f"{product.slug}-{user.id}",
+            "external_id": f"{product.service_slug}-{product.id}-{user.id}",
             "amount": float(product.price),
             "payer_email": user.email or "customer@example.com",
-            "description": product.name,
+            "description": display_title,
             "success_redirect_url": success_url,
             "failure_redirect_url": cancel_url,
             "metadata": metadata,
@@ -82,19 +83,17 @@ def create_checkout_session(provider, user, product, success_url, cancel_url):
         )
         resp.raise_for_status()
         return resp.json()["invoice_url"]
-        
+
     elif provider == "qr_sms":
-        return reverse("archive_qr_checkout", args=[product.slug])
+        return reverse("archive_qr_checkout", args=[product.id])
 
     raise ValueError(f"Unsupported payment provider: {provider}")
-
-
 
 
 def verify_and_parse_webhook(provider, request):
     """
     Verifies webhook authenticity and returns a standardized dict:
-    {"paid": bool, "user_id": str, "product_slug": str, "reference": str}
+    {"paid": bool, "user_id": str, "product_id": str, "reference": str}
     """
     raw_body = request.body
 
@@ -102,7 +101,6 @@ def verify_and_parse_webhook(provider, request):
         webhook_secret = os.environ.get("PAYMONGO_WEBHOOK_SECRET", "")
         sig_header = request.headers.get("Paymongo-Signature", "")
 
-        # Verify PayMongo signature if secret is set
         if webhook_secret and sig_header:
             parts = dict(item.split("=", 1) for item in sig_header.split(",") if "=" in item)
             timestamp = parts.get("t", "")
@@ -122,7 +120,7 @@ def verify_and_parse_webhook(provider, request):
         return {
             "paid": event_type in ("checkout_session.payment.paid", "payment.paid"),
             "user_id": metadata.get("user_id"),
-            "product_slug": metadata.get("product_slug"),
+            "product_id": metadata.get("product_id"),
             "reference": reference,
         }
 
@@ -137,7 +135,7 @@ def verify_and_parse_webhook(provider, request):
         return {
             "paid": payload.get("status") == "PAID",
             "user_id": metadata.get("user_id"),
-            "product_slug": metadata.get("product_slug"),
+            "product_id": metadata.get("product_id"),
             "reference": payload.get("id"),
         }
 

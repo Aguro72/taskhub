@@ -11,12 +11,12 @@
                         <span class="fw-semibold">
                             <i class="bi-qr-code-scan me-2"></i>QR Payment
                         </span>
-                        <span class="badge bg-info text-dark">GCash / Maya</span>
+                        <span class="badge bg-info text-dark">QR code</span>
                     </div>
 
                     <div class="card-body p-4 text-center">
                         <h4 class="fw-bold mb-1">{{ product.name }}</h4>
-                        <p class="text-muted small mb-3">Scan QR code, pay exact amount, and enter your Reference #.</p>
+                        <p class="text-muted small mb-3">Scan QR code, pay exact amount, and enter your Reference no.</p>
 
                         <div class="p-3 mb-3 bg-light rounded border">
                             <div class="text-secondary small fw-semibold">Exact Amount to Send</div>
@@ -47,7 +47,7 @@
                             {% if active_qr_url %}
                                 <div class="mt-2">
                                     <button type="button"
-                                            onclick="downloadQRCode('{{ active_qr_url }}', '{{ product.slug }}-qr.png')"
+                                            onclick="downloadQRCode('{{ active_qr_url }}', '{{ product.id }}-qr.png')"
                                             class="btn btn-sm btn-outline-primary">
                                         <i class="bi-download me-1"></i>Download QR Code
                                     </button>
@@ -101,8 +101,8 @@
                             </form>
 
                             <script>
-                                const statusUrl = "{% url 'archive_qr_status' product.slug %}";
-                                const successUrl = "{% url 'archive_checkout_success' product.slug %}";
+                                const statusUrl = "{% url 'archive_qr_status' product.id %}";
+                                const successUrl = "{% url 'archive_checkout_success' product.id %}";
 
                                 // 1. Poll server every 3 seconds for automatic unlock
                                 const checkPayment = setInterval(() => {
@@ -132,7 +132,7 @@
                                 {% csrf_token %}
                                 <div class="mb-3">
                                     <label for="reference_number" class="form-label fw-semibold">
-                                        GCash / Maya Reference Number
+                                        Enter Reference Number
                                     </label>
                                     <input type="text"
                                            id="reference_number"
@@ -152,7 +152,7 @@
                     </div>
 
                     <div class="card-footer bg-white text-center py-3">
-                        <a href="{% url 'archive_checkout' product.slug %}" class="text-decoration-none small text-muted">
+                        <a href="{% url 'archive_checkout' product.id %}" class="text-decoration-none small text-muted">
                             <i class="bi-arrow-left me-1"></i>Choose a different payment method
                         </a>
                     </div>

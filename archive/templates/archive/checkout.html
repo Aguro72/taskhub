@@ -23,7 +23,11 @@
                             {% elif product.billing_type == 'monthly' %}
                                 30-day recurring access pass. Renew anytime.
                             {% elif product.billing_type == 'timed_pass' %}
-                                Full access for {{ product.duration_days }} day{{ product.duration_days|pluralize }}.
+                                {% if product.duration_days == 365 %}
+                                    Full access for 1 year.
+                                {% else %}
+                                    Full access for {{ product.duration_days }} day{{ product.duration_days|pluralize }}.
+                                {% endif %}
                             {% else %}
                                 Free access tier.
                             {% endif %}
@@ -36,7 +40,7 @@
 
                         <form method="post" id="checkout-form">
                             {% csrf_token %}
-                            <label class="form-label fw-semibold mb-2">Choose Payment Gateway</label>
+                            <label class="form-label fw-semibold mb-2">Payment Gateway</label>
 
                             <div class="d-grid gap-2 mb-3">
                                 {% if 'paymongo' in active_gateways %}
@@ -63,7 +67,7 @@
                                     <button type="submit" name="provider" value="qr_sms"
                                             class="btn {% if default_provider == 'qr_sms' %}btn-primary{% else %}btn-outline-dark{% endif %} btn-lg d-flex align-items-center justify-content-between px-4 pay-btn">
                                         <span>
-                                            <i class="bi-qr-code-scan me-2"></i>Pay via GCash / Maya QR
+                                            <i class="bi-qr-code-scan me-2"></i>Pay via QR code
                                         </span>
                                         <small class="{% if default_provider == 'qr_sms' %}opacity-75{% else %}text-muted{% endif %}">Instant Auto-Verify</small>
                                     </button>

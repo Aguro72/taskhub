@@ -120,9 +120,11 @@
                             </span>
                         {% else %}
                             <span class="badge bg-warning text-dark rounded-pill">
-                                <i class="bi bi-lock-fill me-1"></i>{% if product and product.trial_days > 0 %}Start Free Trial{% else %}Subscribe to View{% endif %} ({{ doc.pages.count }} pages)
+                                <i class="bi bi-lock-fill me-1"></i>{% if not access.trial_used %}Start Free Trial to View PDF{% else %}Subscribe to View{% endif %} ({{ doc.pages.count }} pages)
                             </span>
                         {% endif %}
+
+
                     </a>
                 {% endfor %}
             </div>

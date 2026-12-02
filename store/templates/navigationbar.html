@@ -5,7 +5,6 @@
         <a class="navbar-brand" href="{% url 'home' %}">TaskHub</a>
 
         {% if '/archive/' not in request.path and '/logistics/' not in request.path and '/login/' not in request.path and '/register/' not in request.path and '/signup/' not in request.path %}
-
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>

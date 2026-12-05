@@ -9,7 +9,7 @@ class MonthlyDocumentUploadForm(forms.ModelForm):
         fields = ['group', 'title', 'year', 'month', 'pdf_file']
         widgets = {
             'group': forms.Select(attrs={'class': 'form-select'}),
-            'title': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g., Receiving Log'}),
+            'title': forms.Select(attrs={'class': 'form-select'}),
             'year': forms.Select(attrs={'class': 'form-select'}),
             'month': forms.Select(attrs={'class': 'form-select'}),
             'pdf_file': forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': '.pdf'}),

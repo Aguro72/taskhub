@@ -2,9 +2,85 @@
 <nav class="navbar navbar-expand-lg navbar-light bg-light shadow">
     <div class="container px-4 px-lg-5">
 
-        <a class="navbar-brand" href="{% url 'home' %}">TaskHub</a>
+        <!-- 1. Separate Brand for Archive/Logistics vs Store -->
+        {% if '/archive/' in request.path or '/logistics/' in request.path %}
+            <a class="navbar-brand fw-bold text-primary" href="">
+                <i class="bi-archive-fill me-1"></i>TaskHub
+            </a>
+        {% elif '/chat/' in request.path %}
+            <a class="navbar-brand fw-bold text-primary" href="">
+                <i class="bi-archive-fill me-1"></i>Chat Message
+            </a>
+        {% else %}
+            <a class="navbar-brand fw-bold" href="{% url 'home' %}">OnlineStore</a>
+        {% endif %}
 
-        {% if '/archive/' not in request.path and '/logistics/' not in request.path and '/login/' not in request.path and '/register/' not in request.path and '/signup/' not in request.path %}
+        <!-- 2. ARCHIVE & LOGISTICS NAVBAR -->
+        {% if '/archive/' in request.path or '/logistics/' in request.path %}
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#archiveNavbarContent" aria-controls="archiveNavbarContent" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="archiveNavbarContent">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-4">
+                    {% if user.is_superuser %}
+                        <li class="nav-item">
+                            <a class="nav-link {% if '/archive/' in request.path %}active fw-semibold{% endif %}" href="/archive/">
+                                Archive
+                            </a>
+                        </li>
+                    {% endif %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if '/logistics/' in request.path %}active fw-semibold{% endif %}" href="/logistics/">
+                            Courier & Logistics
+                        </a>
+                    </li>
+                    {% if user.is_authenticated %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'chat_general' %}">
+                                <i class="bi-chat-dots me-1"></i>Chat
+                            </a>
+                        </li>
+                    {% endif %}
+                </ul>
+
+                <div class="d-flex align-items-center gap-3">
+                    <!-- <a class="btn btn-outline-secondary btn-sm" href="{% url 'home' %}">
+                        <i class="bi-shop me-1"></i>Store
+                    </a> -->
+                    {% if user.is_authenticated %}
+                        <span class="navbar-text fw-semibold text-dark">
+                            <i class="bi-person-circle me-1"></i>{{ user.get_full_name|default:user.username }}
+                        </span>
+                    {% endif %}
+                </div>
+            </div>
+
+        <!-- 2. CHAT NAVBAR -->
+        {% elif '/chat/' in request.path %}
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#archiveNavbarContent" aria-controls="archiveNavbarContent" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="archiveNavbarContent">
+                <!-- <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-4">
+                    <li class="nav-item">
+                        <a class="nav-link {% if '/logistics/' in request.path %}active fw-semibold{% endif %}" href="/logistics/">
+                            Courier & Logistics
+                        </a>
+                    </li>
+                </ul> -->
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                {% if user.is_authenticated %}
+                    <span class="navbar-text fw-semibold text-dark">
+                        <i class="bi-person-circle me-1"></i>{{ user.get_full_name|default:user.username }}
+                    </span>
+                {% endif %}
+            </div>
+
+        <!-- 3. STORE NAVBAR -->
+        {% elif '/login/' not in request.path and '/register/' not in request.path and '/signup/' not in request.path and '/profile/' not in request.path and '/sms/' not in request.path %}
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
@@ -119,6 +195,15 @@
                             </li>
                         </ul>
                     </li>
+
+                    <!-- Chat link -->
+                    {% if user.is_authenticated %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'chat_general' %}">
+                                <i class="bi-chat-dots me-1"></i>Chat
+                            </a>
+                        </li>
+                    {% endif %}
                 </ul>
 
                 <!-- CART-->
@@ -129,7 +214,16 @@
                     </span>
                 </a>
             </div>
+
+        <!-- 4. MINIMAL NAVBAR (Login / Register / Profile / SMS pages) -->
+        {% else %}
+            {% if user.is_authenticated %}
+                <span class="navbar-text ms-auto fw-semibold text-dark">
+                    <i class="bi-person-circle me-1"></i>{{ user.get_full_name|default:user.username }}
+                </span>
+            {% endif %}
         {% endif %}
 
     </div>
 </nav>
+

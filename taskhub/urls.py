@@ -28,4 +28,6 @@ urlpatterns = [
     path("inbox/", include("inbox.urls")),
     path("sms/", include("sms_inbox.urls")),
     path('logistics/', include('logistics.urls')),
+    path("", include("core.urls")),
+
 ]

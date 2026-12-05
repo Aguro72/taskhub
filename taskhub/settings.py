@@ -30,7 +30,9 @@ SECRET_KEY = os.environ.get('SECRET_KEY')
 # Reads 'True' from your local .env, and 'False' in production
 DEBUG = os.environ.get('DEBUG', 'False') == 'True'
 
-ALLOWED_HOSTS = ['taskhub.pythonanywhere.com', '127.0.0.1', '10.44.117.145']
+ALLOWED_HOSTS = ['*']
+
+WSCHAT_HOST = os.getenv("WSCHAT_HOST", "https://onrender.com")
 
 CSRF_TRUSTED_ORIGINS = [
     'http://taskhub.pythonanywhere.com',
@@ -56,6 +58,7 @@ INSTALLED_APPS = [
     'inbox',
     'sms_inbox',
     'logistics',
+    "core",
 ]
 
 MIDDLEWARE = [
@@ -181,5 +184,3 @@ STORAGES = {
 }
 
 MEDIA_URL = f'https://{AWS_S3_CUSTOM_DOMAIN}/media/'
-
-

@@ -51,6 +51,11 @@ class MonthlyDocument(models.Model):
         (12, 'December'),
     ]
 
+    TITLE_CHOICES = [
+        ('Receiving Copy', 'Receiving Copy'),
+        ('JRS Waybill', 'JRS Waybill'),
+    ]
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -65,7 +70,10 @@ class MonthlyDocument(models.Model):
         blank=True,
         related_name='monthly_documents',
     )
-    title = models.CharField(max_length=255, default='Receiving Log')
+    title = models.CharField(
+        max_length=255,
+        choices=TITLE_CHOICES,
+    )
     year = models.PositiveIntegerField(
         choices=YEAR_CHOICES,
         default=datetime.date.today().year,
@@ -176,7 +184,7 @@ class Product(models.Model):
                 raise ValidationError({'price': "Paid plans must have a price greater than ₱0.00."})
 
     def __str__(self):
-        return f"{self.name} — {self.plan_name} (₱{self.price})"
+        return f"{self.name} ({self.service_slug})"
 
 
 class UserProductAccess(models.Model):
@@ -284,5 +292,6 @@ class QRPaymentClaim(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     verified_at = models.DateTimeField(null=True, blank=True)
 
+
     def __str__(self):
-        return f"{self.user.username} | {self.product.slug} | Ref: {self.reference_number} [{self.status}]"
+        return f"{self.user.username} | {self.product.service_slug} | Ref: {self.reference_number} [{self.status}]"

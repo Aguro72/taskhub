@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-4" style="max-width: 1140px;">
+  <div class="card shadow-sm overflow-hidden" style="min-height: 600px;">
+    <div class="row g-0 h-100">
+
+      <!-- LEFT SIDEBAR: Create/Join Room + Rooms + Direct Messages + Online Users -->
+      <div class="col-md-4 col-lg-3 bg-dark text-white d-flex flex-column justify-content-between p-3" style="min-height: 600px;">
+        <div>
+          <!-- Create / Join Custom Room -->
+          <div class="text-uppercase small fw-bold text-secondary mb-2">Join / Create Room</div>
+          <form id="custom-room-form" class="input-group input-group-sm mb-4">
+            <input
+              type="text"
+              id="custom-room-input"
+              class="form-control bg-secondary bg-opacity-25 text-white border-secondary"
+              placeholder="e.g. team-alpha"
+              maxlength="40"
+              required
+            />
+            <button type="submit" class="btn btn-primary fw-semibold">Go</button>
+          </form>
+
+          <!-- Channels -->
+          <div class="text-uppercase small fw-bold text-secondary mb-2">Channels</div>
+          <div class="list-group list-group-flush mb-4">
+            {% for r in rooms %}
+              <a href="{% url 'chat_room' r.slug %}"
+                 class="list-group-item list-group-item-action border-0 rounded-2 mb-1 py-2 px-3 {% if room_name == r.slug %}bg-primary text-white fw-semibold{% else %}bg-transparent text-light{% endif %}">
+                # {{ r.label }}
+              </a>
+            {% endfor %}
+
+            {% if not active_dm_user_id and room_name != "general" and room_name != "logistics" and room_name != "support" %}
+              <a href="{% url 'chat_room' room_name %}"
+                 class="list-group-item list-group-item-action border-0 rounded-2 mb-1 py-2 px-3 bg-primary text-white fw-semibold">
+                # {{ room_name }}
+              </a>
+            {% endif %}
+          </div>
+
+          <!-- Direct Messages -->
+          <div class="text-uppercase small fw-bold text-secondary mb-2">Direct Messages</div>
+          <div class="list-group list-group-flush mb-3" style="max-height: 190px; overflow-y: auto;">
+            {% for u in dm_users %}
+              <a href="{% url 'chat_dm' u.id %}"
+                 class="list-group-item list-group-item-action border-0 rounded-2 mb-1 py-2 px-3 d-flex align-items-center justify-content-between {% if active_dm_user_id == u.id %}bg-primary text-white fw-semibold{% else %}bg-transparent text-light{% endif %}">
+                <span class="text-truncate">
+                  <i class="bi-person-circle me-1"></i>{{ u.get_full_name|default:u.username }}
+                </span>
+              </a>
+            {% empty %}
+              <div class="text-muted small px-2">No other users yet</div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Live Online Users in Current Room -->
+        <div class="border-top border-secondary pt-3">
+          <div class="text-uppercase small fw-bold text-secondary mb-2">
+            Online Here (<span id="online-count">0</span>)
+          </div>
+          <ul id="online-user-list" class="list-unstyled mb-0 small text-light">
+            <li class="text-muted">Connecting...</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- RIGHT PANEL: Chat Header + Message Feed + Typing + Input -->
+      <div class="col-md-8 col-lg-9 d-flex flex-column" style="height: 600px;">
+        <!-- Header -->
+        <div class="px-4 py-3 border-bottom bg-white d-flex justify-content-between align-items-center">
+          <div>
+            <h5 class="mb-0 fw-bold">{{ room_title }}</h5>
+            <small class="text-muted">Signed in as <strong>{{ current_username }}</strong></small>
+          </div>
+          <span id="conn-status" class="badge bg-warning text-dark">Connecting...</span>
+        </div>
+
+        <!-- Message Feed -->
+        <div id="chat-log" class="flex-grow-1 p-4 overflow-auto" style="background: #f4f6f9;">
+          <div class="text-center text-muted small my-3" id="loading-note">
+            Connecting to chat server (may take ~20s if waking up)...
+          </div>
+        </div>
+
+        <!-- Typing Indicator -->
+        <div class="px-4 py-1 bg-light border-top small text-muted" style="min-height: 26px;">
+          <span id="typing-indicator"></span>
+        </div>
+
+        <!-- Message Input -->
+        <div class="p-3 bg-white border-top">
+          <form id="chat-form" class="d-flex gap-2">
+            <input
+              type="text"
+              id="chat-input"
+              class="form-control"
+              placeholder="Message {{ room_title }}..."
+              autocomplete="off"
+              disabled
+            />
+            <button type="submit" id="send-btn" class="btn btn-primary px-4" disabled>
+              Send
+            </button>
+          </form>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+{{ room_name|json_script:"ws-room-name" }}
+{{ wschat_token|json_script:"ws-token" }}
+{{ wschat_host|json_script:"ws-host" }}
+{{ current_username|json_script:"ws-username" }}
+
+<script>
+  const roomName = JSON.parse(document.getElementById("ws-room-name").textContent);
+  const token = JSON.parse(document.getElementById("ws-token").textContent);
+  const wsHost = JSON.parse(document.getElementById("ws-host").textContent);
+  const currentUser = JSON.parse(document.getElementById("ws-username").textContent);
+
+  const chatLog = document.getElementById("chat-log");
+  const chatForm = document.getElementById("chat-form");
+  const chatInput = document.getElementById("chat-input");
+  const sendBtn = document.getElementById("send-btn");
+  const statusBadge = document.getElementById("conn-status");
+  const typingEl = document.getElementById("typing-indicator");
+  const onlineCountEl = document.getElementById("online-count");
+  const onlineListEl = document.getElementById("online-user-list");
+
+  const customRoomForm = document.getElementById("custom-room-form");
+  const customRoomInput = document.getElementById("custom-room-input");
+
+  let socket = null;
+  let typingTimeout = null;
+
+  // Handle Create / Join Custom Room
+  customRoomForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const raw = customRoomInput.value.trim().toLowerCase();
+    const slug = raw.replace(/\s+/g, "-").replace(/[^a-z0-9_-]/g, "");
+    if (!slug) return;
+    window.location.href = `/chat/room/${encodeURIComponent(slug)}/`;
+  });
+
+  function formatTime(isoStr) {
+    if (!isoStr) return "";
+    const d = new Date(isoStr);
+    return isNaN(d) ? "" : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function appendMessage(username, message, timestamp) {
+    const isMe = username === currentUser;
+    const wrapper = document.createElement("div");
+    wrapper.className = `d-flex flex-column mb-3 ${isMe ? "align-items-end" : "align-items-start"}`;
+
+    const meta = document.createElement("small");
+    meta.className = "text-muted mb-1";
+    meta.style.fontSize = "0.75rem";
+    meta.textContent = `${isMe ? "You" : username} • ${formatTime(timestamp)}`;
+
+    const bubble = document.createElement("div");
+    bubble.className = `px-3 py-2 rounded-3 shadow-sm ${isMe ? "bg-primary text-white" : "bg-white border text-dark"}`;
+    bubble.style.maxWidth = "72%";
+    bubble.style.wordBreak = "break-word";
+    bubble.textContent = message;
+
+    wrapper.appendChild(meta);
+    wrapper.appendChild(bubble);
+    chatLog.appendChild(wrapper);
+    chatLog.scrollTop = chatLog.scrollHeight;
+  }
+
+  function appendSystem(message) {
+    const note = document.createElement("div");
+    note.className = "text-center text-muted small my-2 fst-italic";
+    note.textContent = message;
+    chatLog.appendChild(note);
+    chatLog.scrollTop = chatLog.scrollHeight;
+  }
+
+  function renderOnlineUsers(users) {
+    onlineCountEl.textContent = users.length;
+    onlineListEl.innerHTML = "";
+    users.forEach((u) => {
+      const li = document.createElement("li");
+      li.className = "mb-1 d-flex align-items-center gap-2";
+      li.innerHTML = `<span class="badge rounded-circle bg-success p-1"> </span><span>${u}</span>`;
+      onlineListEl.appendChild(li);
+    });
+  }
+
+  function connectSocket() {
+    const wsUrl = `wss://${wsHost}/ws/chat/${encodeURIComponent(roomName)}/?token=${encodeURIComponent(token)}`;
+    socket = new WebSocket(wsUrl);
+
+    socket.onopen = () => {
+      statusBadge.className = "badge bg-success";
+      statusBadge.textContent = "Live";
+      chatInput.disabled = false;
+      sendBtn.disabled = false;
+      const loadingNote = document.getElementById("loading-note");
+      if (loadingNote) loadingNote.remove();
+      chatInput.focus();
+    };
+
+    socket.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+
+      if (data.type === "history" && Array.isArray(data.messages)) {
+        chatLog.innerHTML = "";
+        data.messages.forEach((m) => appendMessage(m.username, m.message, m.timestamp));
+      } else if (data.type === "chat") {
+        typingEl.textContent = "";
+        appendMessage(data.username, data.message, data.timestamp);
+      } else if (data.type === "system") {
+        appendSystem(data.message);
+      } else if (data.type === "user_list" && Array.isArray(data.users)) {
+        renderOnlineUsers(data.users);
+      } else if (data.type === "typing" && data.username !== currentUser) {
+        typingEl.textContent = data.is_typing ? `${data.username} is typing...` : "";
+      }
+    };
+
+    socket.onclose = (e) => {
+      chatInput.disabled = true;
+      sendBtn.disabled = true;
+      if (e.code === 4001 || e.code === 4003) {
+        statusBadge.className = "badge bg-danger";
+        statusBadge.textContent = "Auth Rejected";
+      } else {
+        statusBadge.className = "badge bg-warning text-dark";
+        statusBadge.textContent = "Reconnecting...";
+        setTimeout(connectSocket, 3000);
+      }
+    };
+  }
+
+  chatForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = chatInput.value.trim();
+    if (!text || !socket || socket.readyState !== WebSocket.OPEN) return;
+
+    socket.send(JSON.stringify({ message: text }));
+    socket.send(JSON.stringify({ type: "typing", is_typing: false }));
+    chatInput.value = "";
+  });
+
+  chatInput.addEventListener("input", () => {
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    socket.send(JSON.stringify({ type: "typing", is_typing: true }));
+    clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(() => {
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: "typing", is_typing: false }));
+      }
+    }, 1500);
+  });
+
+  connectSocket();
+</script>
+{% endblock %}

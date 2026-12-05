@@ -194,19 +194,25 @@
     });
   }
 
-  function connectSocket() {
-    const wsUrl = `wss://${wsHost}/ws/chat/${encodeURIComponent(roomName)}/?token=${encodeURIComponent(token)}`;
-    socket = new WebSocket(wsUrl);
+    function connectSocket() {
+      // Close any existing socket before opening a new one
+      if (socket && socket.readyState !== WebSocket.CLOSED) {
+        socket.onclose = null;
+        socket.close(1000, "Reconnecting");
+      }
 
-    socket.onopen = () => {
-      statusBadge.className = "badge bg-success";
-      statusBadge.textContent = "Live";
-      chatInput.disabled = false;
-      sendBtn.disabled = false;
-      const loadingNote = document.getElementById("loading-note");
-      if (loadingNote) loadingNote.remove();
-      chatInput.focus();
-    };
+      const wsUrl = `wss://${wsHost}/ws/chat/${encodeURIComponent(roomName)}/?token=${encodeURIComponent(token)}`;
+      socket = new WebSocket(wsUrl);
+
+      socket.onopen = () => {
+        statusBadge.className = "badge bg-success";
+        statusBadge.textContent = "Live";
+        chatInput.disabled = false;
+        sendBtn.disabled = false;
+        const loadingNote = document.getElementById("loading-note");
+        if (loadingNote) loadingNote.remove();
+        chatInput.focus();
+      };
 
     socket.onmessage = (event) => {
       const data = JSON.parse(event.data);
@@ -218,13 +224,16 @@
         typingEl.textContent = "";
         appendMessage(data.username, data.message, data.timestamp);
       } else if (data.type === "system") {
-        appendSystem(data.message);
+        if (!data.message.endsWith("left the room.")) {
+          appendSystem(data.message);
+        }
       } else if (data.type === "user_list" && Array.isArray(data.users)) {
         renderOnlineUsers(data.users);
       } else if (data.type === "typing" && data.username !== currentUser) {
         typingEl.textContent = data.is_typing ? `${data.username} is typing...` : "";
       }
     };
+
 
     socket.onclose = (e) => {
       chatInput.disabled = true;
@@ -261,6 +270,14 @@
     }, 1500);
   });
 
+  window.addEventListener("beforeunload", () => {
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.onclose = null;
+      socket.close(1000, "Page refresh");
+    }
+  });
+
   connectSocket();
+
 </script>
 {% endblock %}

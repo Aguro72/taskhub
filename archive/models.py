@@ -7,6 +7,9 @@ from django.db import models
 from django.utils import timezone
 from django.core.exceptions import ValidationError
 
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+
 class GroupProfile(models.Model):
     group = models.OneToOneField(
         Group,
@@ -295,3 +298,18 @@ class QRPaymentClaim(models.Model):
 
     def __str__(self):
         return f"{self.user.username} | {self.product.service_slug} | Ref: {self.reference_number} [{self.status}]"
+
+@receiver(post_save, sender=UserProductAccess)
+def reset_demo_access_to_five_minutes(sender, instance, created, **kwargs):
+    """
+    For the shared 'demo' account, cap any newly granted or renewed
+    subscription access to 5 minutes so recruiters can re-test payments.
+    """
+    if instance.user.username == "demo":
+        five_mins_from_now = timezone.now() + timedelta(minutes=5)
+        
+        # Prevent infinite recursion by using .filter().update() instead of instance.save()
+        if instance.expires_at is None or instance.expires_at > five_mins_from_now:
+            UserProductAccess.objects.filter(pk=instance.pk).update(
+                expires_at=five_mins_from_now
+            )

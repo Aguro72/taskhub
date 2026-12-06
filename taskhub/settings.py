@@ -7,7 +7,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 # load our environmental variable
-load_dotenv(BASE_DIR / '.env')
+load_dotenv(BASE_DIR / '.env', override=True)
 
 PAYMONGO_SECRET_KEY = os.environ.get('PAYMONGO_SECRET_KEY')
 PAYMONGO_PUBLIC_KEY = os.environ.get('PAYMONGO_PUBLIC_KEY')
@@ -18,10 +18,10 @@ AWS_SECRET_ACCESS_KEY = os.environ.get('R2_SECRET_ACCESS_KEY')
 
 # Switch between 'paymongo' and 'xendit' anytime
 # DEFAULT_PAYMENT_GATEWAY = os.environ.get('DEFAULT_PAYMENT_GATEWAY', 'paymongo')       
-DEFAULT_PAYMENT_GATEWAY = "qr_sms"
+DEFAULT_PAYMENT_GATEWAY = "paymongo"
 
 # Control which gateway buttons appear on checkout.html
-ACTIVE_PAYMENT_GATEWAYS = ['qr_sms']  # Change to ['xendit'] or ['paymongo', 'xendit']
+ACTIVE_PAYMENT_GATEWAYS = ['paymongo']  # Change to ['xendit'] or ['paymongo', 'xendit']
 
 # SECURITY WARNING: keep the secret key used in production secret!
 

@@ -220,6 +220,28 @@ class UserProductAccess(models.Model):
     @property
     def has_active_access(self):
         now = timezone.now()
+        if self.user.username == "demo":
+            five_min_cap = self.updated_at + timedelta(minutes=5)
+            if self.expires_at is None or self.expires_at > five_min_cap:
+                UserProductAccess.objects.filter(pk=self.pk).update(
+                    expires_at=five_min_cap,
+                    trial_used=False,
+                )
+                self.expires_at = five_min_cap
+                self.trial_used = False
+
+            # Ensure permanent plans also expire after 5 minutes for 'demo'
+            if self.expires_at and self.expires_at <= now:
+                if self.is_paid or self.trial_used:
+                    UserProductAccess.objects.filter(pk=self.pk).update(
+                        is_paid=False,
+                        trial_used=False,
+                    )
+                    self.is_paid = False
+                    self.trial_used = False
+                return False
+
+        now = timezone.now()
         if self.product and self.product.billing_type == 'free':
             return True
         if self.product and self.product.billing_type == 'permanent' and self.is_paid:
@@ -298,18 +320,3 @@ class QRPaymentClaim(models.Model):
 
     def __str__(self):
         return f"{self.user.username} | {self.product.service_slug} | Ref: {self.reference_number} [{self.status}]"
-
-@receiver(post_save, sender=UserProductAccess)
-def reset_demo_access_to_five_minutes(sender, instance, created, **kwargs):
-    """
-    For the shared 'demo' account, cap any newly granted or renewed
-    subscription access to 5 minutes so recruiters can re-test payments.
-    """
-    if instance.user.username == "demo":
-        five_mins_from_now = timezone.now() + timedelta(minutes=5)
-        
-        # Prevent infinite recursion by using .filter().update() instead of instance.save()
-        if instance.expires_at is None or instance.expires_at > five_mins_from_now:
-            UserProductAccess.objects.filter(pk=instance.pk).update(
-                expires_at=five_mins_from_now
-            )

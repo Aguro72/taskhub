@@ -1,6 +1,6 @@
 # TaskHub — Courier Logistics, Document Archive & Payment Gateway Platform
 
-**Live Logistics & Subscription Demo:**  **[Watch Demo Video](https://youtu.be)**
+**Live Logistics & Subscription Demo:**  **[Watch Demo Video](https://youtu.be/8CRtgTvcloU?si=tgpOtSu2rgPSK3_5)
 
 TaskHub is a full-stack Django 5.2 SaaS and operations platform built for courier dispatch management, subscription-gated monthly document archives, automated payment gateway verification (PayMongo API & live webhooks + QR/SMS auto-matching), and e-commerce storefront operations.
 
